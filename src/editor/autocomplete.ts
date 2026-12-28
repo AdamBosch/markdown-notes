@@ -158,6 +158,18 @@ export function wordSource(context: CompletionContext): CompletionResult | null 
 
 // Closing $$
 
+/**
+ * Finishing `$$` on its own line, when the closing one added for you is on the next line: use
+ * that one, so writing a whole block by hand does not leave a spare `$$` behind.
+ */
+function closingBelow(state: EditorState, pos: number) {
+  const line = state.doc.lineAt(pos);
+  if (pos !== line.to || line.number === state.doc.lines || !/^[\s>]*\$$/.test(line.text)) return null;
+  const next = state.doc.line(line.number + 1);
+  if (!/^[\s>]*\$\$\s*$/.test(next.text) || mathAt(state, pos - 1) !== 'display') return null;
+  return { changes: { from: line.from, to: next.from }, selection: { anchor: next.from + next.text.trimEnd().length - (next.from - line.from) } };
+}
+
 const insertDollar = EditorView.inputHandler.of((view, from, to, text) => {
   const { state } = view;
   if (text !== '$' || from !== to || view.composing || state.readOnly || state.selection.ranges.length > 1) return false;
@@ -165,6 +177,11 @@ const insertDollar = EditorView.inputHandler.of((view, from, to, text) => {
   // Typing the closing $$ by hand steps over the one that is already there.
   if (next === '$' && mathAt(state, from) === 'display') {
     view.dispatch({ selection: { anchor: from + 1 }, scrollIntoView: true, userEvent: 'select' });
+    return true;
+  }
+  const closing = closingBelow(state, from);
+  if (closing) {
+    view.dispatch({ ...closing, scrollIntoView: true, userEvent: 'input.type' });
     return true;
   }
   const before = state.sliceDoc(Math.max(0, from - 3), from);

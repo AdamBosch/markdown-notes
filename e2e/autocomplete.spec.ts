@@ -81,6 +81,11 @@ test('$$ gets its closing half, and typing it by hand still works', async () => 
   await saved().toBe('so $$x$$ and $y$, $5 or $6.\n> $$\n> z\n> $$');
 });
 
+test('a block written entirely by hand has no spare $$', async () => {
+  await type('$$\nx + y\n$$\nafter\n> $$\nz\n$$ end');
+  await saved().toBe('$$\nx + y\n$$\nafter\n> $$\n> z\n> $$ end');
+});
+
 test('a matrix inside a sentence stays on one line', async () => {
   await type('so $\\bmat');
   await press('Escape');

@@ -10,6 +10,7 @@
   --faint: light-dark(#8a919d, #717885);
   --accent: light-dark(#2459b3, #86aef5);
   --warning: light-dark(#fff3d6, #40341a);
+  --error: light-dark(#b3261e, #f2938c);
   --code: light-dark(#f1f3f6, #24272d);
   --code-keyword: light-dark(#8a2f8f, #d39ae0);
   --code-string: light-dark(#2f6d3a, #9ccc93);
@@ -124,3 +125,15 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 /* Until an arrow key is used, Tab takes the first one. */
 .cm-tooltip-autocomplete > ul:not(:has([aria-selected])) > li:first-of-type::after { content: 'Tab'; padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; color: var(--muted); font-size: 11px; }
 .cm-tooltip-autocomplete > ul:not(:has([aria-selected])) > li:first-of-type:not(:has(.cm-completion-preview))::after { margin-left: auto; }
+
+/* Equations */
+.cm-math { cursor: text; }
+.cm-math .katex-display { display: inline-block; margin: 0; }
+.cm-math-block { display: inline-block; width: 100%; vertical-align: top; }
+.cm-math-beside { width: auto; max-width: calc(100% - 3em); }
+.cm-math-block .katex-display, .cm-math-result .katex-display { display: block; margin: 0; padding: 0.5em 0; overflow: auto hidden; }
+.cm-math-beside .katex-display { padding: 0; }
+.cm-math-source { font-family: var(--mono); font-size: 0.88em; }
+.cm-math-result { min-height: 1.65em; border-bottom: 1px solid var(--line); }
+.cm-math-error { color: var(--error); font-size: 0.85em; }
+.cm-math-note { margin-left: 0.5em; }

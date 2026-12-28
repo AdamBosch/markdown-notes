@@ -18,6 +18,7 @@
 | `src/editor/preview.ts` | Decides when to redraw. `inlineRule` and `blockRule` decide what |
 | `src/editor/markdown.ts` | `$`, `$$`, `[[links]]` and settings blocks as syntax |
 | `src/editor/autocomplete.ts` | Suggestions while typing, and closing `$$`. New kinds go in `override` |
+| `src/editor/mathPreview.ts` | Draws equations, and moves the cursor into them |
 | `src/renderer/documents.ts` | Open notes: saving, conflicts, one note in several panes |
 | `src/renderer/workspace.ts` | Opening, finding and closing tabs. Saving and restoring the panes |
 | `src/renderer/App.tsx` | Puts it together. Menu commands go in `commands` |
