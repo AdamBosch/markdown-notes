@@ -1,7 +1,7 @@
 import type { IDockviewPanelProps } from 'dockview-react';
 import { createContext, useContext, useEffect, useReducer, useRef, useState } from 'react';
 import { type Documents, errorMessage, type NoteDocument } from './documents';
-import { editors, type PaneParams, titleOf } from './workspace';
+import { editorReady, editors, focusEditor, type PaneParams, titleOf } from './workspace';
 
 export const DocumentsContext = createContext<Documents | null>(null);
 
@@ -21,9 +21,9 @@ export function NotePane({ params, api }: IDockviewPanelProps<PaneParams>) {
       (opened) => {
         if (closed) return void documents.release(opened);
         const view = opened.createView(host.current!);
-        editors.set(api.id, view);
-        const focus = api.onDidActiveChange(({ isActive }) => isActive && view.focus());
-        if (api.isActive && !document.activeElement?.matches('input')) view.focus();
+        const focus = api.onDidActiveChange(({ isActive }) => isActive && focusEditor(view));
+        if (api.isActive && !document.activeElement?.matches('input')) focusEditor(view);
+        editorReady(api.id, view);
         setDoc(opened);
         cleanup = () => {
           focus.dispose();
