@@ -15,9 +15,11 @@ import { syntaxTree } from '@codemirror/language';
 import { type EditorState, type Extension, Prec } from '@codemirror/state';
 import { type Command, EditorView, keymap } from '@codemirror/view';
 import { type LatexCommand, latexCommands, renderLatex } from './latex';
+import { linkHost } from './links';
 
 /*
- * Suggestions while typing: LaTeX commands inside equations, and words from the notes in text.
+ * Suggestions while typing: LaTeX commands inside equations, note names after [[, and words
+ * from the notes in text.
  * Everything comes from lists already in memory. To suggest something else, write another
  * completion source and add it to `override` at the end of this file.
  */
@@ -104,6 +106,35 @@ export function latexSource(context: CompletionContext): CompletionResult | null
   const before = /\\*$/.exec(context.state.sliceDoc(Math.max(0, token.from - 20), token.from))![0].length;
   if (before % 2 || !mathAt(context.state, context.pos)) return null;
   return { from: token.from, options: latexOptions, validFor: COMMAND };
+}
+
+// Note names
+
+export function noteSource(context: CompletionContext): CompletionResult | null {
+  const { state, pos } = context;
+  const token = context.matchBefore(/!?\[\[[^[\]|#\n]*$/);
+  const host = state.facet(linkHost);
+  if (!token || !host || nodeAround(state, pos, CODE) || mathAt(state, pos)) return null;
+  const embed = token.text.startsWith('!');
+  const options = host
+    .targets()
+    // After ![[ the pictures come first. After [[ there are only notes and PDFs.
+    .filter(({ image }) => embed || !image)
+    .sort((a, b) => (embed ? Number(b.image) - Number(a.image) : 0))
+    .map(({ target, name, folder }): Completion => ({
+      label: name,
+      detail: folder,
+      apply(view, _completion, from, to) {
+        const closed = view.state.sliceDoc(to, to + 2) === ']]';
+        view.dispatch({
+          changes: { from, to, insert: closed ? target : `${target}]]` },
+          selection: { anchor: from + target.length + 2 },
+          scrollIntoView: true,
+          userEvent: 'input.complete',
+        });
+      },
+    }));
+  return { from: token.from + token.text.indexOf('[[') + 2, options, validFor: /^[^[\]|#\n]*$/ };
 }
 
 // Words
@@ -276,7 +307,7 @@ function renderPreview(completion: Completion): Node | null {
 
 export const autocomplete: Extension = [
   autocompletion({
-    override: [latexSource, wordSource],
+    override: [latexSource, noteSource, wordSource],
     selectOnOpen: false,
     defaultKeymap: false,
     icons: false,
