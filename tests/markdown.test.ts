@@ -27,10 +27,12 @@ describe('inline equations', () => {
     ['cost \\$5 but $x$', ['$x$']],
     ['$5 \\$ 6$', ['$5 \\$ 6$']],
     ['It costs $5 and $x$ is unknown', ['$x$']],
+    ['$a ` b$', ['$a ` b$']],
+    ['$\\text{`a`}$', ['$\\text{`a`}$']],
     ['so $$x^2$$ inside a sentence', ['$$x^2$$']],
   ])('%s', (source, expected) => expect(inline(source)).toEqual(expected));
 
-  it.each(['$5 and $10', 'from $5-$10', '$ x $', '\\$x\\$', '`$x$`', '```\n$x$\n```', '    $x$', '$$', '$$$$', '$a\nb$'])(
+  it.each(['$5 and $10', 'from $5-$10', '$ x $', '\\$x\\$', '`$x$`', 'pay $10, and `$x$`', 'pay $10, and ``$x` $``', '```\n$x$\n```', '    $x$', '$$', '$$$$', '$a\nb$'])(
     'leaves %j as text',
     (source) => expect([...inline(source), ...block(source)]).toEqual([]),
   );
