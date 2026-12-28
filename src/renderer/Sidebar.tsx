@@ -17,6 +17,7 @@ interface Props {
   /** The path whose name is being edited. */
   renaming: string | null;
   setRenaming(path: string | null): void;
+  search(): void;
   actions: TreeActions;
 }
 
@@ -31,7 +32,7 @@ function loadOpenFolders(): Set<string> {
   }
 }
 
-export function Sidebar({ title, tree, activePath, renaming, setRenaming, actions }: Props) {
+export function Sidebar({ title, tree, activePath, renaming, setRenaming, search, actions }: Props) {
   const [openFolders, setOpenFolders] = useState(loadOpenFolders);
   const [menu, setMenu] = useState<{ node: TreeNode | null; x: number; y: number } | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
@@ -125,6 +126,12 @@ export function Sidebar({ title, tree, activePath, renaming, setRenaming, action
         <span className="name" title={title}>
           {title}
         </span>
+        <button title="Search all notes (Ctrl+Shift+F)" aria-label="Search all notes" onClick={search}>
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+            <circle cx="6.8" cy="6.8" r="4.6" />
+            <path d="M10.3 10.3 14.5 14.5" />
+          </svg>
+        </button>
         <button title="New note (Ctrl+N)" aria-label="New note" onClick={() => actions.createNote('')}>
           ＋
         </button>

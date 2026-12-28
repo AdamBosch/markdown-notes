@@ -15,6 +15,21 @@ export const isWithin = (path: string, parent: string) => path === parent || pat
 
 /** The editor of each open note tab, by the tab's id. */
 export const editors = new Map<string, EditorView>();
+const waiting = new Map<string, (view: EditorView) => void>();
+
+/** Runs `work` on a tab's editor, now or as soon as its note has loaded. */
+export function withEditor(id: string, work: (view: EditorView) => void): void {
+  const view = editors.get(id);
+  if (view) work(view);
+  else waiting.set(id, work);
+}
+
+/** Panes call this once their editor exists. */
+export function editorReady(id: string, view: EditorView): void {
+  editors.set(id, view);
+  waiting.get(id)?.(view);
+  waiting.delete(id);
+}
 
 const pathOf = (panel: IDockviewPanel) => (panel.params as PaneParams | undefined)?.path ?? '';
 
@@ -32,21 +47,27 @@ export class Workspace {
     return panel ? pathOf(panel) : null;
   }
 
-  /** `left` and `right` make a new pane beside the current one, even if the file is already open. */
-  open(file: Pick<TreeNode, 'path' | 'kind'>, place: Place = 'tab'): void {
+  /**
+   * `left` and `right` make a new pane beside the current one, even if the file is already open.
+   * Returns the tab's id.
+   */
+  open(file: Pick<TreeNode, 'path' | 'kind'>, place: Place = 'tab'): string {
     const group = this.dock.activeGroup;
     if (place === 'tab') {
       const open = this.dock.panels.filter((panel) => pathOf(panel) === file.path);
       const existing = open.find((panel) => panel.group === group) ?? open[0];
-      if (existing) return existing.api.setActive();
+      if (existing) {
+        existing.api.setActive();
+        return existing.id;
+      }
     }
-    this.dock.addPanel<PaneParams>({
+    return this.dock.addPanel<PaneParams>({
       id: crypto.randomUUID(),
       component: file.kind === 'image' ? 'image' : 'note',
       title: titleOf(file.path),
       params: { path: file.path },
       position: group && { referenceGroup: group, direction: place === 'tab' ? 'within' : place },
-    });
+    }).id;
   }
 
   closeActive(): void {
