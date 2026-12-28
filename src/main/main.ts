@@ -76,8 +76,8 @@ const handlers: Omit<NotesApi, 'onEvent'> = {
     await openVault(picked.filePaths[0]);
     send({ type: 'state', state: state() });
   },
-  saveLayout: async (layout) => {
-    settings.data.layouts[requireVault().root] = layout;
+  saveLayout: async (folder, layout) => {
+    settings.data.layouts[folder] = layout;
     settings.save();
   },
   tree: () => requireVault().tree(),
@@ -173,6 +173,9 @@ function buildMenu(): void {
         label: '&View',
         submenu: [
           item('Show or hide sidebar', 'toggle-sidebar', 'CmdOrCtrl+Shift+E'),
+          { type: 'separator' },
+          item('Open to the right', 'open-right', 'CmdOrCtrl+\\'),
+          item('Open to the left', 'open-left', 'CmdOrCtrl+Shift+\\'),
           { type: 'separator' },
           { role: 'zoomIn' },
           { role: 'zoomOut' },
