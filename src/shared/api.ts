@@ -29,6 +29,7 @@ export interface AppState {
   folder: string | null;
   layout: unknown;
   wordSuggestions: boolean;
+  vimKeys: boolean;
 }
 
 export type Command =

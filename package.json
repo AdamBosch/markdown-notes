@@ -43,6 +43,7 @@
     "@lezer/highlight": "^1.2.5",
     "@lezer/markdown": "^1.8.3",
     "@playwright/test": "^1.66.1",
+    "@replit/codemirror-vim": "^6.4.0",
     "@types/katex": "^0.16.8",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",

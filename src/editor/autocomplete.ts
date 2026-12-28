@@ -16,6 +16,7 @@ import { type EditorState, type Extension, Prec } from '@codemirror/state';
 import { type Command, EditorView, keymap } from '@codemirror/view';
 import { type LatexCommand, latexCommands, renderLatex } from './latex';
 import { linkHost } from './links';
+import { isCommanding } from './vim';
 
 /*
  * Suggestions while typing: LaTeX commands inside equations, note names after [[, and words
@@ -305,9 +306,15 @@ function renderPreview(completion: Completion): Node | null {
   return dom;
 }
 
+/** Vim commands such as `x` change the text too, but are not a moment to suggest something. */
+const whileWriting =
+  (source: (context: CompletionContext) => CompletionResult | null) =>
+  (context: CompletionContext): CompletionResult | null =>
+    context.view && isCommanding(context.view) ? null : source(context);
+
 export const autocomplete: Extension = [
   autocompletion({
-    override: [latexSource, noteSource, wordSource],
+    override: [latexSource, noteSource, wordSource].map(whileWriting),
     selectOnOpen: false,
     defaultKeymap: false,
     icons: false,

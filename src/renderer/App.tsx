@@ -6,7 +6,7 @@ import { revealLine } from '../editor/reveal';
 import type { AppState, Command, NotesApi, TreeNode } from '../shared/api';
 import { Documents, errorMessage } from './documents';
 import { linkHostFor, LinkIndex, newNotePath } from './links';
-import { DocumentsContext, ImagePane, LinksContext, NotePane } from './panes';
+import { DocumentsContext, ImagePane, LinksContext, NotePane, VimKeysContext } from './panes';
 import { QuickOpen } from './QuickOpen';
 import { SearchPanel } from './SearchPanel';
 import { Sidebar, type TreeActions } from './Sidebar';
@@ -41,7 +41,11 @@ export function App({ api }: { api: NotesApi }) {
   if (!state) return null;
   if (!state.folder) return <Welcome api={api} />;
   // The key starts everything afresh when another folder is chosen.
-  return <Notes key={state.folder} api={api} folder={state.folder} layout={state.layout} wordSuggestions={state.wordSuggestions} />;
+  return (
+    <VimKeysContext value={state.vimKeys}>
+      <Notes key={state.folder} api={api} folder={state.folder} layout={state.layout} wordSuggestions={state.wordSuggestions} />
+    </VimKeysContext>
+  );
 }
 
 function Welcome({ api }: { api: NotesApi }) {

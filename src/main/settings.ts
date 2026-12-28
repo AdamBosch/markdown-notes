@@ -8,13 +8,14 @@ interface Data {
   folder: string | null;
   layouts: Record<string, unknown>;
   wordSuggestions: boolean;
+  vimKeys: boolean;
   /** `system` follows the computer's own setting. */
   theme: Theme;
 }
 
 /** App settings. They live outside the notes folder, so it holds only notes. */
 export class Settings {
-  readonly data: Data = { folder: null, layouts: {}, wordSuggestions: true, theme: 'system' };
+  readonly data: Data = { folder: null, layouts: {}, wordSuggestions: true, vimKeys: false, theme: 'system' };
 
   constructor(private file: string) {
     try {
