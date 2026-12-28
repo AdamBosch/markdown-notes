@@ -1,14 +1,13 @@
 import { createHash, randomBytes } from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import type { NoteContent, SearchHit, TreeNode, WriteResult } from '../shared/api';
+import { MAX_SEARCH_FILES, type NoteContent, type SearchHit, type TreeNode, type WriteResult } from '../shared/api';
 
 const IMAGE = /\.(png|jpe?g|gif|webp|svg|avif|bmp)$/i;
 const NOTE = /\.md$/i;
 /** Characters that break links between notes, or that other systems refuse in file names. */
 const BAD_NAME = /[\\/:*?"<>|#^[\]\u0000-\u001f]/;
 const MAX_LINES_PER_FILE = 5;
-const MAX_FILES = 100;
 
 export function kindOf(name: string): TreeNode['kind'] | null {
   if (NOTE.test(name)) return 'note';
@@ -245,19 +244,25 @@ export class Vault {
     const others: SearchHit[] = [];
     for (const [rel, text] of await this.texts()) {
       const lines: SearchHit['lines'] = [];
+      let more = 0;
       if (text.toLowerCase().includes(needle)) {
         const all = text.split(/\r\n?|\n/);
-        for (let i = 0; i < all.length && lines.length < MAX_LINES_PER_FILE; i++) {
+        for (let i = 0; i < all.length; i++) {
           const at = all[i].toLowerCase().indexOf(needle);
           if (at < 0) continue;
+          if (lines.length === MAX_LINES_PER_FILE) {
+            more++;
+            continue;
+          }
           const start = Math.max(0, at - 40);
           lines.push({ line: i + 1, text: (start ? '…' : '') + all[i].slice(start, start + 160).trim() });
         }
       }
-      if (path.posix.basename(rel).replace(NOTE, '').toLowerCase().includes(needle)) named.push({ path: rel, lines });
-      else if (lines.length) others.push({ path: rel, lines });
+      const hit: SearchHit = more ? { path: rel, lines, more } : { path: rel, lines };
+      if (path.posix.basename(rel).replace(NOTE, '').toLowerCase().includes(needle)) named.push(hit);
+      else if (lines.length) others.push(hit);
     }
-    return [...named, ...others].slice(0, MAX_FILES);
+    return [...named, ...others].slice(0, MAX_SEARCH_FILES);
   }
 
   /** Words of five letters or more, most used first. */

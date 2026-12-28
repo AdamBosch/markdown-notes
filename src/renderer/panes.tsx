@@ -1,11 +1,12 @@
 import type { IDockviewPanelProps } from 'dockview-react';
 import { createContext, useContext, useEffect, useReducer, useRef, useState } from 'react';
-import { type Documents, errorMessage, type NoteDocument } from './documents';
 import { type LinkHost, linkHost } from '../editor/links';
+import { type Documents, errorMessage, type NoteDocument } from './documents';
 import { imageUrl } from './links';
-import { editorReady, editors, type PaneParams, titleOf } from './workspace';
+import { editorReady, editors, focusEditor, type PaneParams, titleOf } from './workspace';
 
 export const DocumentsContext = createContext<Documents | null>(null);
+
 /** Gives a note's editor access to the files its links lead to. */
 export const LinksContext = createContext<((doc: NoteDocument) => LinkHost) | null>(null);
 
@@ -24,8 +25,8 @@ export function NotePane({ params, api }: IDockviewPanelProps<PaneParams>) {
       (opened) => {
         if (closed) return void documents.release(opened);
         const view = opened.createView(host.current!, linkHost.of(linksOf(opened)));
-        const focus = api.onDidActiveChange(({ isActive }) => isActive && view.focus());
-        if (api.isActive && !document.activeElement?.matches('input')) view.focus();
+        const focus = api.onDidActiveChange(({ isActive }) => isActive && focusEditor(view));
+        if (api.isActive && !document.activeElement?.matches('input')) focusEditor(view);
         editorReady(api.id, view);
         setDoc(opened);
         cleanup = () => {

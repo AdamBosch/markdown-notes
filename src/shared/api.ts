@@ -18,7 +18,12 @@ export interface SearchHit {
   path: string;
   /** Lines are counted from 1. Empty when only the name matched. */
   lines: { line: number; text: string }[];
+  /** How many further lines match, when not all are listed. */
+  more?: number;
 }
+
+/** A search stops at this many notes. */
+export const MAX_SEARCH_FILES = 100;
 
 export interface AppState {
   folder: string | null;
