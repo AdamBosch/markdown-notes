@@ -14,8 +14,10 @@ The full plan is in [Notes app plan](https://claude.ai/artifact/KYUi7Yu3i8cVXnUr
 
 1. Files and editor
 2. LaTeX
-3. Side panes
-4. Daily use: search, quick open, `[[links]]`, images, Linux package
+3. Autocomplete: LaTeX commands, words, note names
+4. Side panes
+5. Daily use: search, quick open, `[[links]]`, images, Linux package
+6. Later: calendar with events
 
 ## Stack
 
