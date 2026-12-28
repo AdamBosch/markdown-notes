@@ -17,8 +17,9 @@
 | `src/editor/extensions.ts` | The list of editor features |
 | `src/editor/preview.ts` | Decides when to redraw. `inlineRule` and `blockRule` decide what |
 | `src/editor/markdown.ts` | `$`, `$$`, `[[links]]` and settings blocks as syntax |
+| `src/editor/autocomplete.ts` | Suggestions while typing, and closing `$$`. New kinds go in `override` |
 | `src/renderer/documents.ts` | Open notes: saving, conflicts, one note in several panes |
-| `src/renderer/workspace.ts` | Opening, finding and closing tabs |
+| `src/renderer/workspace.ts` | Opening, finding and closing tabs. Saving and restoring the panes |
 | `src/renderer/App.tsx` | Puts it together. Menu commands go in `commands` |
 
 ## Rules
