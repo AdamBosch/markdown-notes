@@ -88,7 +88,8 @@ test('create, rename and move notes while they stay open', async () => {
   await expect.poll(() => disk('Ideas.md')).toBe('hello');
 
   await row('Ideas').dragTo(row('Physics'));
-  await expect.poll(() => disk('Physics/Ideas.md')).toBe('hello');
+  // The move may not have happened yet, and `poll` stops at the first exception.
+  await expect.poll(() => disk('Physics/Ideas.md').catch(() => null)).toBe('hello');
   await editor().click();
   await page.keyboard.press('Control+End');
   await page.keyboard.type(' again');
