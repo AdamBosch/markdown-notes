@@ -105,6 +105,13 @@ describe('search and words', () => {
     ]);
   });
 
+  it('lists a few lines per note and counts the rest', async () => {
+    await fs.writeFile(path.join(root, 'Many.md'), 'match\n'.repeat(8));
+    const [hit] = await vault.search('match');
+    expect(hit.lines.map(({ line }) => line)).toEqual([1, 2, 3, 4, 5]);
+    expect(hit.more).toBe(3);
+  });
+
   it('sees edits, and collects longer words but not LaTeX commands', async () => {
     await vault.words();
     await vault.write('Physics/Waves.md', 'Schrödinger Schrödinger \\alpha \\mathbb cat equation', null);

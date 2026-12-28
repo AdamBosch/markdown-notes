@@ -1,14 +1,28 @@
 import { DockviewReact, type DockviewTheme } from 'dockview-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { revealLine } from '../editor/reveal';
 import type { AppState, Command, NotesApi, TreeNode } from '../shared/api';
 import { Documents, errorMessage } from './documents';
 import { DocumentsContext, ImagePane, NotePane } from './panes';
+import { QuickOpen } from './QuickOpen';
+import { SearchPanel } from './SearchPanel';
 import { Sidebar, type TreeActions } from './Sidebar';
 import { useWordSuggestions } from './words';
-import { folderOf, Workspace } from './workspace';
+import { focusEditor, folderOf, type Place, withEditor, Workspace } from './workspace';
 
 const components = { note: NotePane, image: ImagePane };
 const theme: DockviewTheme = { name: 'notes', className: 'dockview-theme-notes', dndOverlayMounting: 'absolute' };
+
+const MAX_RECENT = 50;
+
+/** The files used last, newest first. Remembered separately for each notes folder. */
+function loadRecent(folder: string): string[] {
+  try {
+    return JSON.parse(localStorage.getItem(`recent:${folder}`) ?? '[]');
+  } catch {
+    return [];
+  }
+}
 
 export function App({ api }: { api: NotesApi }) {
   const [state, setState] = useState<AppState | null>(null);
@@ -49,6 +63,11 @@ function Notes({ api, folder, layout, wordSuggestions }: { api: NotesApi; folder
   const [activePath, setActivePath] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [sidebar, setSidebar] = useState(true);
+  const [recent, setRecent] = useState(() => loadRecent(folder));
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [searchAsked, setSearchAsked] = useState(0);
+  const [query, setQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   /** Runs something that can fail, and shows the reason if it does. */
@@ -66,6 +85,39 @@ function Notes({ api, folder, layout, wordSuggestions }: { api: NotesApi; folder
     return next;
   }, []);
 
+  useEffect(() => {
+    if (!activePath) return;
+    const next = [activePath, ...recent.filter((path) => path !== activePath)].slice(0, MAX_RECENT);
+    localStorage.setItem(`recent:${folder}`, JSON.stringify(next));
+    setRecent(next);
+  }, [activePath]);
+  // The note being read is the one you do not need to go to, so it is not listed as recent.
+  const recentOthers = useMemo(() => recent.filter((path) => path !== activePath), [recent, activePath]);
+
+  const focusCurrent = () => {
+    const view = workspace.current?.activeEditor;
+    if (view) focusEditor(view);
+  };
+  const showFiles = () => {
+    setSidebar(true);
+    setSearching(false);
+  };
+  const showSearch = () => {
+    setSidebar(true);
+    setSearching(true);
+    setSearchAsked((n) => n + 1);
+  };
+  /** Opens a file and moves the cursor into it, to a line that contains `query` if one is given. */
+  const goTo = (file: Pick<TreeNode, 'path' | 'kind'>, place: Place, line?: number) => {
+    if (file.kind === 'pdf') return void attempt(() => api.openPdf(file.path));
+    const id = workspace.current?.open(file, place);
+    if (!id || file.kind !== 'note') return;
+    withEditor(id, (view) => {
+      focusEditor(view);
+      if (line) revealLine(view, line, query.trim());
+    });
+  };
+
   const actions: TreeActions = {
     open: (node, place) => {
       if (node.kind === 'pdf') void attempt(() => api.openPdf(node.path));
@@ -76,14 +128,14 @@ function Notes({ api, folder, layout, wordSuggestions }: { api: NotesApi; folder
         const path = await api.createNote(parent, 'Untitled');
         await refresh();
         workspace.current?.open({ path, kind: 'note' });
-        setSidebar(true);
+        showFiles();
         setRenaming(path);
       }),
     createFolder: (parent) =>
       void attempt(async () => {
         const path = await api.createFolder(parent, 'New folder');
         await refresh();
-        setSidebar(true);
+        showFiles();
         setRenaming(path);
       }),
     move: (from, to) =>
@@ -106,6 +158,8 @@ function Notes({ api, folder, layout, wordSuggestions }: { api: NotesApi; folder
   const commands: Partial<Record<Command, () => void>> = {
     'new-note': () => actions.createNote(folderOf(workspace.current?.activePath ?? '')),
     'new-folder': () => actions.createFolder(folderOf(workspace.current?.activePath ?? '')),
+    'quick-open': () => setQuickOpen(true),
+    search: showSearch,
     'close-tab': () => workspace.current?.closeActive(),
     'open-left': () => workspace.current?.openBeside('left'),
     'open-right': () => workspace.current?.openBeside('right'),
@@ -124,7 +178,10 @@ function Notes({ api, folder, layout, wordSuggestions }: { api: NotesApi; folder
     const stopSaving = workspace.current?.onLayoutChange((next) => void saveLayout(next));
 
     const stopEvents = api.onEvent((event) => {
-      if (event.type === 'command') latest.current[event.command]?.();
+      if (event.type === 'command') {
+        setQuickOpen(false);
+        latest.current[event.command]?.();
+      }
       if (event.type === 'tree-changed') void refresh();
       if (event.type === 'file-changed') documents.fileChanged(event.path);
       if (event.type === 'file-removed') documents.fileRemoved(event.path);
@@ -142,7 +199,7 @@ function Notes({ api, folder, layout, wordSuggestions }: { api: NotesApi; folder
   return (
     <DocumentsContext value={documents}>
       <div className="app">
-        {sidebar && (
+        {sidebar && !searching && (
           <Sidebar
             title={folder.split(/[\\/]/).pop()!}
             tree={tree}
@@ -151,9 +208,24 @@ function Notes({ api, folder, layout, wordSuggestions }: { api: NotesApi; folder
             setRenaming={(path) => {
               setRenaming(path);
               // Naming a new note is done, so carry on writing in it.
-              if (!path) workspace.current?.activeEditor?.focus();
+              if (!path) focusCurrent();
             }}
+            search={showSearch}
             actions={actions}
+          />
+        )}
+        {sidebar && searching && (
+          <SearchPanel
+            api={api}
+            query={query}
+            setQuery={setQuery}
+            asked={searchAsked}
+            saveAll={() => documents.saveAll()}
+            open={(path, place, line) => goTo({ path, kind: 'note' }, place, line)}
+            close={() => {
+              setSearching(false);
+              focusCurrent();
+            }}
           />
         )}
         <main className="workspace">
@@ -170,6 +242,20 @@ function Notes({ api, folder, layout, wordSuggestions }: { api: NotesApi; folder
             }}
           />
         </main>
+        {quickOpen && (
+          <QuickOpen
+            tree={tree}
+            recent={recentOthers}
+            open={(file, place) => {
+              setQuickOpen(false);
+              goTo(file, place);
+            }}
+            close={() => {
+              setQuickOpen(false);
+              focusCurrent();
+            }}
+          />
+        )}
         {error && (
           <div className="toast" role="alert">
             <span>{error}</span>
@@ -183,4 +269,4 @@ function Notes({ api, folder, layout, wordSuggestions }: { api: NotesApi; folder
   );
 }
 
-const Empty = () => <p className="pane-message">Pick a note on the left, or press Ctrl+N to write a new one.</p>;
+const Empty = () => <p className="pane-message">Pick a note on the left, press Ctrl+O to open one by name, or Ctrl+N to write a new one.</p>;

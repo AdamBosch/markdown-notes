@@ -51,6 +51,28 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .menu button { display: block; width: 100%; padding: 5px 10px; border-radius: 4px; text-align: left; }
 .menu button:hover, .menu button:focus { background: var(--hover); outline: none; }
 
+/* Search and quick open */
+.search header input { flex: 1; min-width: 0; height: 26px; padding: 0 8px; font: inherit; color: inherit; background: var(--page); border: 1px solid var(--line); border-radius: 5px; }
+.search .results { flex: 1; overflow: auto; padding: 4px 6px 24px; }
+.search section { margin-bottom: 8px; }
+.hit { display: block; width: 100%; padding: 4px 8px; border-radius: 5px; text-align: left; }
+.hit:hover { background: var(--hover); }
+.hit.note-name { display: flex; align-items: baseline; gap: 8px; font-weight: 600; }
+.hit.line { padding-left: 18px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.more { margin: 0; padding: 2px 8px 2px 18px; color: var(--faint); font-size: 12px; }
+.folder { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--faint); font-size: 12px; font-weight: 400; }
+mark { color: var(--text); background: light-dark(#ffe59a, #665018); border-radius: 2px; }
+.overlay { position: fixed; inset: 0; z-index: 800; padding: 12vh 16px 16px; background: rgb(0 0 0 / 0.25); }
+.quick-open { display: flex; flex-direction: column; max-width: 560px; max-height: 60vh; margin: 0 auto; background: var(--page); border: 1px solid var(--line); border-radius: 9px; box-shadow: 0 12px 40px rgb(0 0 0 / 0.3); overflow: hidden; }
+.quick-open input { flex: none; height: 44px; padding: 0 16px; font: inherit; font-size: 16px; color: inherit; background: none; border: 0; border-bottom: 1px solid var(--line); outline: none; }
+.quick-open ul { flex: 1; min-height: 0; list-style: none; margin: 0; padding: 6px; overflow: auto; }
+.quick-open ul:empty { display: none; }
+.quick-open li { display: flex; align-items: baseline; gap: 10px; padding: 6px 10px; border-radius: 5px; cursor: pointer; }
+.quick-open li:hover { background: var(--hover); }
+.quick-open li[aria-selected='true'] { background: var(--selected); }
+.quick-open .empty { margin: 0; padding: 14px 16px; color: var(--muted); }
+.quick-open footer { padding: 6px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+
 /* Tabs and panes */
 .dockview-theme-notes {
   --dv-group-view-background-color: var(--page);

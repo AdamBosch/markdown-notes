@@ -21,6 +21,7 @@
 | `src/editor/mathPreview.ts` | Draws equations, and moves the cursor into them |
 | `src/renderer/documents.ts` | Open notes: saving, conflicts, one note in several panes |
 | `src/renderer/workspace.ts` | Opening, finding and closing tabs. Saving and restoring the panes |
+| `src/renderer/SearchPanel.tsx`, `QuickOpen.tsx` | Searching text, and opening a note by name. `match.ts` ranks names |
 | `src/renderer/App.tsx` | Puts it together. Menu commands go in `commands` |
 
 ## Rules
