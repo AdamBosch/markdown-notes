@@ -112,3 +112,15 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .cm-checkbox { width: 1em; height: 1em; margin: 0 0.4em 0 0; vertical-align: -0.12em; accent-color: var(--accent); }
 .cm-hr { display: inline-block; width: 100%; vertical-align: middle; border-top: 1px solid var(--line); }
 .cm-panels { background: var(--chrome) !important; color: var(--text) !important; border-color: var(--line) !important; }
+
+/* Suggestions while typing */
+.editor .cm-editor .cm-tooltip-autocomplete { overflow: hidden; background: var(--page); border: 1px solid var(--line); border-radius: 7px; box-shadow: 0 6px 24px rgb(0 0 0 / 0.2); }
+.editor .cm-editor .cm-tooltip-autocomplete > ul { min-width: 180px; max-height: 270px; padding: 4px; font: 14px/1.45 system-ui, 'Noto Sans', sans-serif; }
+.editor .cm-editor .cm-tooltip-autocomplete > ul > li { display: flex; align-items: center; gap: 10px; min-height: 28px; padding: 2px 8px; border-radius: 4px; color: var(--text); }
+.editor .cm-editor .cm-tooltip-autocomplete > ul > li[aria-selected] { color: var(--text); background: var(--selected); }
+.cm-completionMatchedText { font-weight: 600; text-decoration: none !important; }
+.cm-completionDetail { margin: 0 !important; color: var(--muted); font-style: normal !important; font-size: 12px; }
+.cm-completion-preview { margin-left: auto; padding-left: 12px; }
+/* Until an arrow key is used, Tab takes the first one. */
+.cm-tooltip-autocomplete > ul:not(:has([aria-selected])) > li:first-of-type::after { content: 'Tab'; padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; color: var(--muted); font-size: 11px; }
+.cm-tooltip-autocomplete > ul:not(:has([aria-selected])) > li:first-of-type:not(:has(.cm-completion-preview))::after { margin-left: auto; }

@@ -5,6 +5,7 @@ import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/sea
 import { EditorSelection, EditorState, type Extension, type StateCommand } from '@codemirror/state';
 import { drawSelection, dropCursor, EditorView, keymap } from '@codemirror/view';
 import { tags as t } from '@lezer/highlight';
+import { autocomplete } from './autocomplete';
 import { basicPreview } from './basicPreview';
 import { noteLanguage } from './markdown';
 import { livePreview } from './preview';
@@ -53,6 +54,7 @@ export const noteExtensions: Extension = [
   noteLanguage(),
   syntaxHighlighting(colors),
   closeBrackets(),
+  autocomplete,
   search({ top: true }),
   highlightSelectionMatches(),
   livePreview,

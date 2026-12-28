@@ -172,6 +172,16 @@ function buildMenu(): void {
         label: '&View',
         submenu: [
           item('Show or hide sidebar', 'toggle-sidebar', 'CmdOrCtrl+Shift+E'),
+          {
+            label: 'Suggest words',
+            type: 'checkbox',
+            checked: settings.data.wordSuggestions,
+            click: ({ checked }) => {
+              settings.data.wordSuggestions = checked;
+              settings.save();
+              send({ type: 'state', state: state() });
+            },
+          },
           { type: 'separator' },
           { role: 'zoomIn' },
           { role: 'zoomOut' },
