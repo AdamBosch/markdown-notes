@@ -171,3 +171,9 @@ mark { color: var(--text); background: light-dark(#ffe59a, #665018); border-radi
 .cm-math-result { min-height: 1.65em; border-bottom: 1px solid var(--line); }
 .cm-math-error { color: var(--error); font-size: 0.85em; }
 .cm-math-note { margin-left: 0.5em; }
+
+/* Vim keys */
+.editor .cm-editor .cm-fat-cursor { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.editor .cm-editor:not(.cm-focused) .cm-fat-cursor { background: none; outline: 1px solid var(--accent); }
+.editor .cm-vim-panel { align-items: center; min-height: 24px; padding: 0 12px; font: 12px/1.6 var(--mono); color: var(--muted); }
+.editor .cm-vim-panel input { color: var(--text); font: inherit; }

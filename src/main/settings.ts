@@ -5,11 +5,12 @@ interface Data {
   folder: string | null;
   layouts: Record<string, unknown>;
   wordSuggestions: boolean;
+  vimKeys: boolean;
 }
 
 /** App settings. They live outside the notes folder, so it holds only notes. */
 export class Settings {
-  readonly data: Data = { folder: null, layouts: {}, wordSuggestions: true };
+  readonly data: Data = { folder: null, layouts: {}, wordSuggestions: true, vimKeys: false };
 
   constructor(private file: string) {
     try {

@@ -34,6 +34,7 @@ function state(): AppState {
     folder: vault?.root ?? null,
     layout: vault ? (settings.data.layouts[vault.root] ?? null) : null,
     wordSuggestions: settings.data.wordSuggestions,
+    vimKeys: settings.data.vimKeys,
   };
 }
 
@@ -186,6 +187,16 @@ function buildMenu(): void {
               send({ type: 'state', state: state() });
             },
           },
+          {
+            label: 'Vim keys',
+            type: 'checkbox',
+            checked: settings.data.vimKeys,
+            click: ({ checked }) => {
+              settings.data.vimKeys = checked;
+              settings.save();
+              send({ type: 'state', state: state() });
+            },
+          },
           { type: 'separator' },
           item('Open to the right', 'open-right', 'CmdOrCtrl+\\'),
           item('Open to the left', 'open-left', 'CmdOrCtrl+Shift+\\'),
@@ -242,7 +253,9 @@ if (!app.requestSingleInstanceLock()) {
   app.on('window-all-closed', () => app.quit());
   void app.whenReady().then(async () => {
     settings = new Settings(path.join(app.getPath('userData'), 'settings.json'));
-    session.defaultSession.setPermissionRequestHandler((_contents, _permission, decide) => decide(false));
+    // The "+ register of the Vim keys is the clipboard. Nothing else is allowed.
+    const allowed = ['clipboard-read', 'clipboard-sanitized-write'];
+    session.defaultSession.setPermissionRequestHandler((_contents, permission, decide) => decide(allowed.includes(permission)));
     session.defaultSession.setSpellCheckerEnabled(false);
     protocol.handle('app', serve);
     // If the folder has moved, the welcome screen asks for it again.

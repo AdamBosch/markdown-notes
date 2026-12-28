@@ -22,6 +22,7 @@ On first start it asks for your notes folder. Until the app has had some use, pi
 - LaTeX renders while you type: `$...$` inline, `$$...$$` block
 - `[[links]]`, pictures and tables show formatted, and links follow a note when you rename it
 - Suggestions while you type: LaTeX commands in equations, note names after `[[`, and words from your notes. `Tab` takes the first one. View > Suggest words turns the words off
+- Vim keys, if you want them: View > Vim keys. `:w` saves now, `:q` closes the tab and `"+y` copies to the clipboard. The app keeps `Ctrl+A`, `B`, `F`, `I`, `N`, `O`, `V`, `W` and `X`, so select a block with `Ctrl+Q`
 - Notes open side by side, to the left or right of the current one: `Ctrl+\` for right, `Ctrl+Shift+\` for left
 
 ## Plan
