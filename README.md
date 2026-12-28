@@ -2,7 +2,7 @@
 
 A local-first desktop notes app, meant to replace Obsidian for everyday notes.
 
-**Status:** step 1 of the plan works: folders, tabs, formatted markdown and safe saving. Equations are recognised but not drawn yet.
+**Status:** step 1 of the plan works: folders, tabs, formatted markdown and safe saving. Equations render as you write them.
 
 ## Run it
 

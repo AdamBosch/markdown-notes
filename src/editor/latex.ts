@@ -12,7 +12,8 @@ export function renderLatex(source: string, display: boolean): { html: string } 
       result = { html: katex.renderToString(source, { displayMode: display, throwOnError: true, strict: 'ignore', trust: false }) };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      result = { error: message.replace(/^KaTeX parse error:\s*/, '') };
+      // KaTeX ends with the place and a piece of the source, which is on screen already.
+      result = { error: message.replace(/^KaTeX parse error:\s*/, '').replace(/ at (position \d+|end of input): [^]*$/, '') };
     }
     if (cache.size > 2000) cache.clear();
     cache.set(key, result);

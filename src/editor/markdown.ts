@@ -10,8 +10,25 @@ import { languages } from '@codemirror/language-data';
  */
 const DOLLAR = 36;
 const BACKSLASH = 92;
+const BACKTICK = 96;
 const isSpace = (c: number) => c === 32 || c === 9 || c === 10 || c === 13 || c === -1;
 const isDigit = (c: number) => c >= 48 && c <= 57;
+
+/** Where the `code` that starts at `pos` ends, or just past its backticks when they are never closed. */
+function skipCode(cx: InlineContext, pos: number): number {
+  const run = (at: number) => {
+    let end = at;
+    while (end < cx.end && cx.char(end) === BACKTICK) end++;
+    return end - at;
+  };
+  const size = run(pos);
+  for (let i = pos + size; i < cx.end; ) {
+    const length = run(i);
+    if (length === size) return i + size;
+    i += length || 1;
+  }
+  return pos + size;
+}
 
 function parseInlineMath(cx: InlineContext, next: number, pos: number): number {
   if (next !== DOLLAR) return -1;
@@ -24,6 +41,11 @@ function parseInlineMath(cx: InlineContext, next: number, pos: number): number {
     if (c === 10) return -1;
     if (c === BACKSLASH) {
       i++;
+      continue;
+    }
+    if (c === BACKTICK) {
+      // A $ inside code cannot close an equation.
+      i = skipCode(cx, i) - 1;
       continue;
     }
     if (c !== DOLLAR) continue;

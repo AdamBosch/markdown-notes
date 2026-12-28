@@ -88,7 +88,7 @@ test('create, rename and move notes while they stay open', async () => {
   await expect.poll(() => disk('Ideas.md')).toBe('hello');
 
   await row('Ideas').dragTo(row('Physics'));
-  await expect.poll(() => disk('Physics/Ideas.md')).toBe('hello');
+  await expect.poll(() => disk('Physics/Ideas.md').catch(() => 'not there yet')).toBe('hello');
   await editor().click();
   await page.keyboard.press('Control+End');
   await page.keyboard.type(' again');
