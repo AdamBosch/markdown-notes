@@ -4,6 +4,7 @@
 
 - `npm start` builds and runs the app
 - `npm run typecheck` and `npm test` are fast. `npm run test:app` builds, then drives the real app
+- `npm run package` builds the Linux packages into `release/`. `npm run test:package` also tests the packaged app
 - On a machine without a screen: `xvfb-run -a npm run test:app`
 
 ## Where things are
