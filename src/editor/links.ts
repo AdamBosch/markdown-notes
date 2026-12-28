@@ -20,6 +20,8 @@ export interface LinkHost {
   /** Where to load a picture from, or null if it is not there. */
   imageUrl(link: NoteLink): string | null;
   open(link: Link, beside: boolean): void;
+  /** Everything a [[link]] can lead to. `target` is what to write between the brackets. */
+  targets(): { target: string; name: string; folder: string; image: boolean }[];
   /** Stores a pasted or dropped picture and returns the text that shows it. */
   saveImage(image: File): Promise<string>;
   failed(error: unknown): void;

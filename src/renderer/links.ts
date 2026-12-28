@@ -193,6 +193,12 @@ export const linkHostFor =
       const path = actions.index().resolve(link, doc.path);
       return path && imageUrl(path);
     },
+    targets: () =>
+      actions.index().paths.flatMap((path) => {
+        const target = path === doc.path ? null : actions.index().wikiTarget(path, doc.path);
+        const image = !/\.(md|pdf)$/i.test(path);
+        return target ? [{ target, name: nameOf(path).replace(/\.md$/i, ''), folder: folderOf(path), image }] : [];
+      }),
     open: (link, beside) => actions.open(link, doc.path, beside),
     async saveImage(file) {
       const path = await actions.saveImage(imageName(file), new Uint8Array(await file.arrayBuffer()));

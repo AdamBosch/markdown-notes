@@ -154,6 +154,21 @@ test('tables are drawn, and open for editing at the clicked cell', async () => {
   await expect(editor()).toContainText('Some text.');
 });
 
+test('typing [[ suggests notes, and ![[ suggests pictures', async () => {
+  const list = page.locator('.cm-tooltip-autocomplete li');
+  await page.locator('.cm-line', { hasText: 'Last line.' }).click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' [[');
+  await expect(list).toHaveCount(2);
+  await page.keyboard.type('wav');
+  await expect(list).toHaveText([/^Waves/]);
+  await page.keyboard.press('Tab');
+  await page.keyboard.type(' and ![[');
+  await expect(list.first()).toContainText('blue.png');
+  await page.keyboard.press('Tab');
+  await expect.poll(() => disk('Home.md')).toContain('Last line. [[Waves]] and ![[blue.png]]\n');
+});
+
 test('equations are drawn inside tables', async () => {
   await fs.writeFile(file('Home.md'), 'Top\n\n| a | b |\n| - | - |\n| $x^2$ | $\\frac{$ |\n| $\\left\\|x\\right\\|$ | |\n\nLast line.\n');
   const table = page.locator('.cm-table-view');
