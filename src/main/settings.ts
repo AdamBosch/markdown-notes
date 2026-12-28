@@ -1,15 +1,20 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import * as path from 'node:path';
 
+export const THEMES = ['system', 'light', 'dark'] as const;
+export type Theme = (typeof THEMES)[number];
+
 interface Data {
   folder: string | null;
   layouts: Record<string, unknown>;
   wordSuggestions: boolean;
+  /** `system` follows the computer's own setting. */
+  theme: Theme;
 }
 
 /** App settings. They live outside the notes folder, so it holds only notes. */
 export class Settings {
-  readonly data: Data = { folder: null, layouts: {}, wordSuggestions: true };
+  readonly data: Data = { folder: null, layouts: {}, wordSuggestions: true, theme: 'system' };
 
   constructor(private file: string) {
     try {
@@ -17,6 +22,7 @@ export class Settings {
     } catch {
       // First run, or an unreadable file: start from the defaults.
     }
+    if (!THEMES.includes(this.data.theme)) this.data.theme = 'system';
   }
 
   save(): void {

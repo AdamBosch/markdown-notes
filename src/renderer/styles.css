@@ -1,4 +1,5 @@
 :root {
+  /* Follows View > Appearance. Give every colour as light-dark(light, dark). */
   color-scheme: light dark;
   --page: light-dark(#ffffff, #1b1d21);
   --chrome: light-dark(#f4f5f7, #15171a);
@@ -7,10 +8,12 @@
   --line: light-dark(#dfe2e7, #2c2f35);
   --text: light-dark(#20242b, #dcdfe4);
   --muted: light-dark(#5b6370, #9aa1ad);
-  --faint: light-dark(#8a919d, #717885);
+  --faint: light-dark(#8a919d, #8a919e);
   --accent: light-dark(#2459b3, #86aef5);
   --warning: light-dark(#fff3d6, #40341a);
   --error: light-dark(#b3261e, #f2938c);
+  --match: light-dark(#ffe59a, #665018);
+  --match-current: light-dark(#ffb27a, #8f4a12);
   --code: light-dark(#f1f3f6, #24272d);
   --code-keyword: light-dark(#8a2f8f, #d39ae0);
   --code-string: light-dark(#2f6d3a, #9ccc93);
@@ -20,6 +23,7 @@
   font: 14px/1.45 system-ui, 'Noto Sans', sans-serif;
   color: var(--text);
   background: var(--page);
+  scrollbar-color: light-dark(#b9bdc5, #4b505a) transparent;
 }
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
@@ -61,7 +65,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .hit.line { padding-left: 18px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .more { margin: 0; padding: 2px 8px 2px 18px; color: var(--faint); font-size: 12px; }
 .folder { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--faint); font-size: 12px; font-weight: 400; }
-mark { color: var(--text); background: light-dark(#ffe59a, #665018); border-radius: 2px; }
+mark { color: var(--text); background: var(--match); border-radius: 2px; }
 .overlay { position: fixed; inset: 0; z-index: 800; padding: 12vh 16px 16px; background: rgb(0 0 0 / 0.25); }
 .quick-open { display: flex; flex-direction: column; max-width: 560px; max-height: 60vh; margin: 0 auto; background: var(--page); border: 1px solid var(--line); border-radius: 9px; box-shadow: 0 12px 40px rgb(0 0 0 / 0.3); overflow: hidden; }
 .quick-open input { flex: none; height: 44px; padding: 0 16px; font: inherit; font-size: 16px; color: inherit; background: none; border: 0; border-bottom: 1px solid var(--line); outline: none; }
@@ -99,6 +103,8 @@ mark { color: var(--text); background: light-dark(#ffe59a, #665018); border-radi
 .pane { display: flex; flex-direction: column; height: 100%; background: var(--page); }
 .pane-message { margin: 80px auto; padding: 0 24px; max-width: 460px; text-align: center; color: var(--muted); }
 .image-pane { align-items: center; justify-content: center; padding: 16px; }
+/* Diagrams are often black lines with nothing behind them, so pictures keep white paper in dark mode. */
+.image-pane img, .cm-image img { background: light-dark(transparent, #fff); }
 .image-pane img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 14px; background: var(--warning); }
 .banner span { flex: 1 1 200px; }
@@ -135,6 +141,16 @@ mark { color: var(--text); background: light-dark(#ffe59a, #665018); border-radi
 .cm-checkbox { width: 1em; height: 1em; margin: 0 0.4em 0 0; vertical-align: -0.12em; accent-color: var(--accent); }
 .cm-hr { display: inline-block; width: 100%; vertical-align: middle; border-top: 1px solid var(--line); }
 .cm-panels { background: var(--chrome) !important; color: var(--text) !important; border-color: var(--line) !important; }
+/* CodeMirror's own colours for these suit only a light page. */
+.editor .cm-editor .cm-textfield { color: var(--text); background: var(--page); border: 1px solid var(--line); border-radius: 4px; }
+.editor .cm-editor .cm-button { color: var(--text); background: var(--page); border: 1px solid var(--line); border-radius: 4px; }
+.editor .cm-editor .cm-button:hover { background: var(--hover); }
+.editor .cm-editor .cm-panel [name='close'] { color: var(--muted); }
+.editor .cm-editor .cm-searchMatch { background: var(--match); }
+.editor .cm-editor .cm-searchMatch, .editor .cm-editor .cm-searchMatch * { color: var(--text); }
+.editor .cm-editor .cm-searchMatch-selected { background: var(--match-current); }
+.editor .cm-editor .cm-snippetField { background: color-mix(in srgb, var(--text) 14%, transparent); }
+.editor .cm-editor .cm-specialChar { color: var(--error); }
 
 /* Links, pictures and tables */
 .cm-link { color: var(--accent); }
