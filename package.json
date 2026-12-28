@@ -1,6 +1,7 @@
 {
   "name": "markdown-notes",
   "productName": "Markdown Notes",
+  "desktopName": "markdown-notes.desktop",
   "version": "0.1.0",
   "private": true,
   "description": "Local-first markdown notes with LaTeX and side-by-side panes",
@@ -13,7 +14,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:app": "npm run build && playwright test",
-    "package": "npm run build && electron-builder --linux"
+    "package": "npm run build && electron-builder --linux --publish never",
+    "test:package": "npm run package && PACKAGED_APP=release/linux-unpacked/markdown-notes playwright test e2e/package.spec.ts"
   },
   "build": {
     "appId": "dev.adambosch.markdownnotes",
@@ -25,9 +27,14 @@
     },
     "linux": {
       "target": [
+        "deb",
         "AppImage"
       ],
-      "category": "Office"
+      "artifactName": "markdown-notes-${version}.${ext}",
+      "icon": "build/icon.png",
+      "category": "Office",
+      "syncDesktopName": true,
+      "maintainer": "Adam Bosch"
     }
   },
   "devDependencies": {

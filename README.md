@@ -4,7 +4,31 @@ A local-first desktop notes app, meant to replace Obsidian for everyday notes.
 
 **Status:** step 1 of the plan works: folders, tabs, formatted markdown and safe saving. Equations render as you write them.
 
-## Run it
+## Install it on Linux
+
+Build the package with Node 22 or newer:
+
+```
+npm install
+npm run package
+```
+
+On Ubuntu, Debian or Mint, install the `.deb`. The app then shows up in your applications menu:
+
+```
+sudo apt install ./release/markdown-notes-0.1.0.deb
+```
+
+To update, build again and add `--reinstall` to that command. To remove it, run `sudo apt remove markdown-notes`. Your notes and settings stay.
+
+On other distributions, run the AppImage, which needs no install. It needs FUSE 2, which some distributions leave out:
+
+```
+chmod +x release/markdown-notes-0.1.0.AppImage
+./release/markdown-notes-0.1.0.AppImage
+```
+
+## Run it from the code
 
 Needs Node 22 or newer.
 
