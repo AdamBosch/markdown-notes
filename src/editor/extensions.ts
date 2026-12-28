@@ -7,6 +7,7 @@ import { drawSelection, dropCursor, EditorView, keymap } from '@codemirror/view'
 import { tags as t } from '@lezer/highlight';
 import { basicPreview } from './basicPreview';
 import { noteLanguage } from './markdown';
+import { mathPreview } from './mathPreview';
 import { livePreview } from './preview';
 
 /** Puts `mark` around each selection, or takes it away if it is already there. */
@@ -57,6 +58,7 @@ export const noteExtensions: Extension = [
   highlightSelectionMatches(),
   livePreview,
   basicPreview,
+  mathPreview,
   keymap.of([
     { key: 'Mod-b', run: toggleMark('**') },
     { key: 'Mod-i', run: toggleMark('*'), preventDefault: true },
