@@ -1,0 +1,163 @@
+import { DockviewReact, type DockviewTheme } from 'dockview-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { AppState, Command, NotesApi, TreeNode } from '../shared/api';
+import { Documents, errorMessage } from './documents';
+import { DocumentsContext, ImagePane, NotePane } from './panes';
+import { Sidebar, type TreeActions } from './Sidebar';
+import { folderOf, Workspace } from './workspace';
+
+const components = { note: NotePane, image: ImagePane };
+const theme: DockviewTheme = { name: 'notes', className: 'dockview-theme-notes', dndOverlayMounting: 'absolute' };
+
+export function App({ api }: { api: NotesApi }) {
+  const [state, setState] = useState<AppState | null>(null);
+
+  useEffect(() => {
+    const stop = api.onEvent((event) => {
+      if (event.type === 'state') setState(event.state);
+    });
+    void api.getState().then(setState);
+    return stop;
+  }, []);
+
+  if (!state) return null;
+  if (!state.folder) return <Welcome api={api} />;
+  // The key starts everything afresh when another folder is chosen.
+  return <Notes key={state.folder} api={api} folder={state.folder} />;
+}
+
+function Welcome({ api }: { api: NotesApi }) {
+  // With no folder open there is nothing to save, so the window can always close.
+  useEffect(() => api.onEvent((event) => event.type === 'closing' && void api.readyToClose([])), []);
+  return (
+    <main className="welcome">
+      <h1>Markdown Notes</h1>
+      <p>Your notes are plain files in a folder you pick. An existing Obsidian vault works as it is.</p>
+      <button className="primary" autoFocus onClick={() => void api.chooseFolder()}>
+        Choose notes folder
+      </button>
+    </main>
+  );
+}
+
+function Notes({ api, folder }: { api: NotesApi; folder: string }) {
+  const documents = useMemo(() => new Documents(api), []);
+  const workspace = useRef<Workspace | null>(null);
+  const [tree, setTree] = useState<TreeNode[]>([]);
+  const [activePath, setActivePath] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [sidebar, setSidebar] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  /** Runs something that can fail, and shows the reason if it does. */
+  const attempt = useCallback(async (work: () => Promise<unknown>) => {
+    setError(null);
+    try {
+      await work();
+    } catch (problem) {
+      setError(errorMessage(problem));
+    }
+  }, []);
+  const refresh = useCallback(async () => setTree(await api.tree()), []);
+
+  const actions: TreeActions = {
+    open: (node, place) => {
+      if (node.kind === 'pdf') void attempt(() => api.openPdf(node.path));
+      else workspace.current?.open(node, place);
+    },
+    createNote: (parent) =>
+      void attempt(async () => {
+        const path = await api.createNote(parent, 'Untitled');
+        await refresh();
+        workspace.current?.open({ path, kind: 'note' });
+        setSidebar(true);
+        setRenaming(path);
+      }),
+    createFolder: (parent) =>
+      void attempt(async () => {
+        const path = await api.createFolder(parent, 'New folder');
+        await refresh();
+        setSidebar(true);
+        setRenaming(path);
+      }),
+    move: (from, to) =>
+      void attempt(async () => {
+        await documents.move(from, to);
+        workspace.current?.moved(from, to);
+        setActivePath(workspace.current?.activePath ?? null);
+        await refresh();
+      }),
+    trash: (node) =>
+      void attempt(async () => {
+        if (node.children?.length && !confirm(`Move "${node.name}" and everything in it to the trash?`)) return;
+        await documents.trash(node.path);
+        workspace.current?.closeUnder(node.path);
+        await refresh();
+      }),
+  };
+
+  /** New features add their menu commands here, and their menu items in main.ts. */
+  const commands: Partial<Record<Command, () => void>> = {
+    'new-note': () => actions.createNote(folderOf(workspace.current?.activePath ?? '')),
+    'new-folder': () => actions.createFolder(folderOf(workspace.current?.activePath ?? '')),
+    'close-tab': () => workspace.current?.closeActive(),
+    'toggle-sidebar': () => setSidebar((shown) => !shown),
+  };
+  const latest = useRef(commands);
+  latest.current = commands;
+
+  useEffect(() => {
+    void attempt(refresh);
+    return api.onEvent((event) => {
+      if (event.type === 'command') latest.current[event.command]?.();
+      if (event.type === 'tree-changed') void refresh();
+      if (event.type === 'file-changed') documents.fileChanged(event.path);
+      if (event.type === 'file-removed') documents.fileRemoved(event.path);
+      if (event.type === 'closing') void documents.saveAll().then((unsaved) => api.readyToClose(unsaved));
+    });
+  }, []);
+
+  return (
+    <DocumentsContext value={documents}>
+      <div className="app">
+        {sidebar && (
+          <Sidebar
+            title={folder.split(/[\\/]/).pop()!}
+            tree={tree}
+            activePath={activePath}
+            renaming={renaming}
+            setRenaming={(path) => {
+              setRenaming(path);
+              // Naming a new note is done, so carry on writing in it.
+              if (!path) workspace.current?.activeEditor?.focus();
+            }}
+            actions={actions}
+          />
+        )}
+        <main className="workspace">
+          <DockviewReact
+            theme={theme}
+            components={components}
+            defaultRenderer="always"
+            disableFloatingGroups
+            watermarkComponent={Empty}
+            onReady={({ api: dock }) => {
+              workspace.current = new Workspace(dock);
+              dock.onDidActivePanelChange(() => setActivePath(workspace.current!.activePath));
+            }}
+          />
+        </main>
+        {error && (
+          <div className="toast" role="alert">
+            <span>{error}</span>
+            <button aria-label="Dismiss" onClick={() => setError(null)}>
+              ×
+            </button>
+          </div>
+        )}
+      </div>
+    </DocumentsContext>
+  );
+}
+
+const Empty = () => <p className="pane-message">Pick a note on the left, or press Ctrl+N to write a new one.</p>;

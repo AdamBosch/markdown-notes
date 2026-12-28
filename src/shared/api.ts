@@ -1,0 +1,68 @@
+/** Paths are always relative to the notes folder and use forward slashes. */
+export interface TreeNode {
+  name: string;
+  path: string;
+  kind: 'folder' | 'note' | 'image' | 'pdf';
+  children?: TreeNode[];
+}
+
+export interface NoteContent {
+  text: string;
+  /** Identifies the exact bytes on disk, so a save can tell if someone else changed them. */
+  hash: string;
+}
+
+export type WriteResult = { ok: true; hash: string } | { ok: false; reason: 'changed' | 'deleted' };
+
+export interface SearchHit {
+  path: string;
+  /** Lines are counted from 1. Empty when only the name matched. */
+  lines: { line: number; text: string }[];
+}
+
+export interface AppState {
+  folder: string | null;
+  layout: unknown;
+  wordSuggestions: boolean;
+}
+
+export type Command =
+  | 'new-note'
+  | 'new-folder'
+  | 'quick-open'
+  | 'search'
+  | 'open-right'
+  | 'open-left'
+  | 'close-tab'
+  | 'toggle-sidebar';
+
+export type AppEvent =
+  | { type: 'command'; command: Command }
+  | { type: 'state'; state: AppState }
+  | { type: 'tree-changed' }
+  | { type: 'file-changed'; path: string }
+  | { type: 'file-removed'; path: string }
+  | { type: 'closing' };
+
+export interface NotesApi {
+  getState(): Promise<AppState>;
+  chooseFolder(): Promise<void>;
+  saveLayout(layout: unknown): Promise<void>;
+  tree(): Promise<TreeNode[]>;
+  read(path: string): Promise<NoteContent>;
+  /** `baseHash` is the version the edits started from. Pass null to overwrite whatever is there. */
+  write(path: string, text: string, baseHash: string | null): Promise<WriteResult>;
+  createNote(folder: string, name: string): Promise<string>;
+  createFolder(folder: string, name: string): Promise<string>;
+  /** Moves or renames a note or folder. Fails if something is already there. */
+  move(from: string, to: string): Promise<void>;
+  trash(path: string): Promise<void>;
+  search(query: string): Promise<SearchHit[]>;
+  words(): Promise<string[]>;
+  saveImage(name: string, bytes: Uint8Array): Promise<string>;
+  openPdf(path: string): Promise<void>;
+  openExternal(url: string): Promise<void>;
+  /** Answers a `closing` event with the names of notes that could not be saved. */
+  readyToClose(unsaved: string[]): Promise<void>;
+  onEvent(listener: (event: AppEvent) => void): () => void;
+}

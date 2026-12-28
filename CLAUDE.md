@@ -1,0 +1,31 @@
+# Working on markdown-notes
+
+## Commands
+
+- `npm start` builds and runs the app
+- `npm run typecheck` and `npm test` are fast. `npm run test:app` builds, then drives the real app
+- On a machine without a screen: `xvfb-run -a npm run test:app`
+
+## Where things are
+
+| Path | What it holds |
+| --- | --- |
+| `src/shared/api.ts` | Everything the interface can ask the file side to do |
+| `src/main/vault.ts` | All file access. Paths are checked in `resolve` |
+| `src/main/main.ts` | Window, menu, file watching |
+| `src/editor/` | The editor. It knows nothing about files or React |
+| `src/editor/extensions.ts` | The list of editor features |
+| `src/editor/preview.ts` | Decides when to redraw. `inlineRule` and `blockRule` decide what |
+| `src/editor/markdown.ts` | `$`, `$$`, `[[links]]` and settings blocks as syntax |
+| `src/renderer/documents.ts` | Open notes: saving, conflicts, one note in several panes |
+| `src/renderer/workspace.ts` | Opening, finding and closing tabs |
+| `src/renderer/App.tsx` | Puts it together. Menu commands go in `commands` |
+
+## Rules
+
+- A note must never be lost. Every save goes through `NoteDocument.save`, which checks that the file is still the version the edits started from. Moves and deletes go through `Documents`.
+- The interface has no file access. Add a function to `NotesApi`, handle it in `main.ts`, and list it in `preload.ts`.
+- Never put a note's text into the page as HTML. Build elements and set `textContent`. KaTeX output is the one exception.
+- The app contacts the internet only for pictures a note links to.
+- Anything that replaces whole lines or adds blocks in the editor must be a `blockRule`. CodeMirror throws if an `inlineRule` does it.
+- Every feature gets a test in `e2e/` that uses it the way a person would.
