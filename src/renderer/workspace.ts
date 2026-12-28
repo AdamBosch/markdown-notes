@@ -17,6 +17,14 @@ export const isWithin = (path: string, parent: string) => path === parent || pat
 
 /** The editor of each open note tab, by the tab's id. */
 export const editors = new Map<string, EditorView>();
+const waiting = new Map<string, (view: EditorView) => void>();
+
+/** Call when a tab's note has loaded. */
+export function editorReady(id: string, view: EditorView): void {
+  editors.set(id, view);
+  waiting.get(id)?.(view);
+  waiting.delete(id);
+}
 
 const pathOf = (panel: IDockviewPanel) => (panel.params as PaneParams | undefined)?.path ?? '';
 
@@ -27,6 +35,15 @@ export class Workspace {
   /** The editor in the current tab, once its note has loaded. */
   get activeEditor(): EditorView | null {
     return editors.get(this.dock.activePanel?.id ?? '') ?? null;
+  }
+
+  /** Runs `work` on the current tab's editor, as soon as its note has loaded. */
+  withActiveEditor(work: (view: EditorView) => void): void {
+    const id = this.dock.activePanel?.id;
+    if (!id) return;
+    const view = editors.get(id);
+    if (view) work(view);
+    else waiting.set(id, work);
   }
 
   get activePath(): string | null {

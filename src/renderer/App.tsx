@@ -1,10 +1,13 @@
 import { DockviewReact, type DockviewTheme } from 'dockview-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type NoteLink, revealHeading } from '../editor/links';
+import { refreshPreview } from '../editor/preview';
 import type { AppState, Command, NotesApi, TreeNode } from '../shared/api';
 import { Documents, errorMessage } from './documents';
-import { DocumentsContext, ImagePane, NotePane } from './panes';
+import { linkHostFor, LinkIndex, newNotePath } from './links';
+import { DocumentsContext, ImagePane, LinksContext, NotePane } from './panes';
 import { Sidebar, type TreeActions } from './Sidebar';
-import { folderOf, Workspace } from './workspace';
+import { editors, folderOf, titleOf, Workspace } from './workspace';
 
 const components = { note: NotePane, image: ImagePane };
 const theme: DockviewTheme = { name: 'notes', className: 'dockview-theme-notes', dndOverlayMounting: 'absolute' };
@@ -43,6 +46,7 @@ function Welcome({ api }: { api: NotesApi }) {
 function Notes({ api, folder, layout }: { api: NotesApi; folder: string; layout: unknown }) {
   const documents = useMemo(() => new Documents(api), []);
   const workspace = useRef<Workspace | null>(null);
+  const linkIndex = useRef(new LinkIndex([]));
   const [tree, setTree] = useState<TreeNode[]>([]);
   const [activePath, setActivePath] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -61,6 +65,9 @@ function Notes({ api, folder, layout }: { api: NotesApi; folder: string; layout:
   const refresh = useCallback(async () => {
     const next = await api.tree();
     setTree(next);
+    linkIndex.current = LinkIndex.fromTree(next);
+    // Links and pictures look different when what they lead to is missing.
+    for (const view of editors.values()) view.dispatch({ effects: refreshPreview.of(null) });
     return next;
   }, []);
 
@@ -86,10 +93,13 @@ function Notes({ api, folder, layout }: { api: NotesApi; folder: string; layout:
       }),
     move: (from, to) =>
       void attempt(async () => {
+        const before = LinkIndex.fromTree(await api.tree());
         await documents.move(from, to);
         workspace.current?.moved(from, to);
         setActivePath(workspace.current?.activePath ?? null);
         await refresh();
+        const failed = await documents.updateLinks(before, from, to);
+        if (failed.length) throw new Error(`Moved, but the links in these notes could not be updated: ${failed.map(titleOf).join(', ')}`);
       }),
     trash: (node) =>
       void attempt(async () => {
@@ -99,6 +109,36 @@ function Notes({ api, folder, layout }: { api: NotesApi; folder: string; layout:
         await refresh();
       }),
   };
+
+  /** Opens what a link in the note `from` leads to. A note that does not exist yet is created. */
+  const openLink = async (link: NoteLink, from: string, beside: boolean) => {
+    let path = linkIndex.current.resolve(link, from);
+    if (!path) {
+      const wanted = newNotePath(link, from);
+      if (!wanted) throw new Error(`"${link.target}" is not in your notes folder.`);
+      path = await api.createNote(folderOf(wanted), titleOf(wanted));
+      await refresh();
+    }
+    const kind = /\.md$/i.test(path) ? 'note' : /\.pdf$/i.test(path) ? 'pdf' : 'image';
+    if (kind === 'pdf') return api.openPdf(path);
+    workspace.current?.open({ path, kind }, beside ? 'right' : 'tab');
+    if (link.heading && kind === 'note') workspace.current?.withActiveEditor((view) => revealHeading(view, link.heading));
+  };
+  const linksOf = useMemo(
+    () =>
+      linkHostFor({
+        index: () => linkIndex.current,
+        open: (link, from, beside) =>
+          void attempt(() => (link.style === 'web' ? api.openExternal(link.url) : openLink(link, from, beside))),
+        saveImage: async (name, bytes) => {
+          const path = await api.saveImage(name, bytes);
+          await refresh();
+          return path;
+        },
+        failed: (problem) => setError(errorMessage(problem)),
+      }),
+    [],
+  );
 
   /** New features add their menu commands here, and their menu items in main.ts. */
   const commands: Partial<Record<Command, () => void>> = {
@@ -139,44 +179,46 @@ function Notes({ api, folder, layout }: { api: NotesApi; folder: string; layout:
 
   return (
     <DocumentsContext value={documents}>
-      <div className="app">
-        {sidebar && (
-          <Sidebar
-            title={folder.split(/[\\/]/).pop()!}
-            tree={tree}
-            activePath={activePath}
-            renaming={renaming}
-            setRenaming={(path) => {
-              setRenaming(path);
-              // Naming a new note is done, so carry on writing in it.
-              if (!path) workspace.current?.activeEditor?.focus();
-            }}
-            actions={actions}
-          />
-        )}
-        <main className="workspace">
-          <DockviewReact
-            theme={theme}
-            components={components}
-            defaultRenderer="always"
-            disableFloatingGroups
-            watermarkComponent={Empty}
-            onReady={({ api: dock }) => {
-              workspace.current = new Workspace(dock);
-              dock.onDidActivePanelChange(() => setActivePath(workspace.current!.activePath));
-              workspace.current.restore(layout);
-            }}
-          />
-        </main>
-        {error && (
-          <div className="toast" role="alert">
-            <span>{error}</span>
-            <button aria-label="Dismiss" onClick={() => setError(null)}>
-              ×
-            </button>
-          </div>
-        )}
-      </div>
+      <LinksContext value={linksOf}>
+        <div className="app">
+          {sidebar && (
+            <Sidebar
+              title={folder.split(/[\\/]/).pop()!}
+              tree={tree}
+              activePath={activePath}
+              renaming={renaming}
+              setRenaming={(path) => {
+                setRenaming(path);
+                // Naming a new note is done, so carry on writing in it.
+                if (!path) workspace.current?.activeEditor?.focus();
+              }}
+              actions={actions}
+            />
+          )}
+          <main className="workspace">
+            <DockviewReact
+              theme={theme}
+              components={components}
+              defaultRenderer="always"
+              disableFloatingGroups
+              watermarkComponent={Empty}
+              onReady={({ api: dock }) => {
+                workspace.current = new Workspace(dock);
+                dock.onDidActivePanelChange(() => setActivePath(workspace.current!.activePath));
+                workspace.current.restore(layout);
+              }}
+            />
+          </main>
+          {error && (
+            <div className="toast" role="alert">
+              <span>{error}</span>
+              <button aria-label="Dismiss" onClick={() => setError(null)}>
+                ×
+              </button>
+            </div>
+          )}
+        </div>
+      </LinksContext>
     </DocumentsContext>
   );
 }

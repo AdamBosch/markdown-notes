@@ -1,5 +1,6 @@
+import { syntaxTree } from '@codemirror/language';
 import type { EditorState, Extension } from '@codemirror/state';
-import { Decoration, EditorView, WidgetType } from '@codemirror/view';
+import { Decoration, EditorView, keymap, WidgetType } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
 import { readPicture } from './images';
 import { renderInline } from './inlineDom';
@@ -144,5 +145,35 @@ const clicks = EditorView.domEventHandlers({
   },
 });
 
+/** The arrow keys would jump over a drawn table, so step into its nearest line instead. */
+const enterTable = (down: boolean) => (view: EditorView) => {
+  const { state } = view;
+  const { main, ranges } = state.selection;
+  if (ranges.length > 1 || !main.empty) return false;
+  const line = state.doc.lineAt(main.head);
+  const next = line.number + (down ? 1 : -1);
+  if (next < 1 || next > state.doc.lines) return false;
+  // A long line takes several rows on screen. Only its outermost row is next to the table.
+  const moved = view.moveVertically(main, down).head;
+  if (moved !== main.head && moved >= line.from && moved <= line.to) return false;
+  const target = state.doc.line(next);
+  const inTable = (pos: number) => {
+    let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, -1);
+    while (node && node.name !== 'Table') node = node.parent;
+    return node;
+  };
+  const table = inTable(target.to);
+  if (!table || (table.from <= line.to && table.to >= line.from)) return false;
+  view.dispatch({ selection: { anchor: Math.min(target.from + main.head - line.from, target.to) }, scrollIntoView: true, userEvent: 'select' });
+  return true;
+};
+
 /** Shows tables as tables until the cursor enters them. */
-export const tables: Extension = [blockRule.of(drawTables), clicks];
+export const tables: Extension = [
+  blockRule.of(drawTables),
+  clicks,
+  keymap.of([
+    { key: 'ArrowUp', run: enterTable(false) },
+    { key: 'ArrowDown', run: enterTable(true) },
+  ]),
+];

@@ -1,8 +1,8 @@
 import { parser } from '@lezer/markdown';
-import type { Link, NoteLink } from '../editor/links';
-import { parseLink } from '../editor/links';
+import { type Link, type LinkHost, type NoteLink, parseLink } from '../editor/links';
 import { markdownExtensions } from '../editor/markdown';
 import type { TreeNode } from '../shared/api';
+import type { NoteDocument } from './documents';
 import { folderOf } from './workspace';
 
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
@@ -19,6 +19,8 @@ function normalise(path: string): string | null {
   }
   return parts.join('/');
 }
+
+export const imageUrl = (path: string) => `app://files/${path.split('/').map(encodeURIComponent).join('/')}`;
 
 /** Finds the file a link leads to. */
 export class LinkIndex {
@@ -164,3 +166,37 @@ export function linkChanges(text: string, move: Move): { from: number; to: numbe
   });
   return changes;
 }
+
+interface LinkActions {
+  index(): LinkIndex;
+  open(link: Link, from: string, beside: boolean): void;
+  /** Returns the path it was saved at, which the index must know by then. */
+  saveImage(name: string, bytes: Uint8Array): Promise<string>;
+  failed(error: unknown): void;
+}
+
+/** A pasted picture is always called image.png, so name it after the time instead. */
+function imageName(file: File): string {
+  if (file.name && !/^image\.\w+$/i.test(file.name)) return file.name;
+  const now = new Date();
+  const time = new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 19).replace(/\D/g, '');
+  const ending = file.type.replace(/^image\//, '').replace(/\+.*$/, '').replace('jpeg', 'jpg');
+  return `Pasted image ${time}.${ending}`;
+}
+
+/** Answers the editor's questions about other files. The path is read each time, as a note can move. */
+export const linkHostFor =
+  (actions: LinkActions) =>
+  (doc: NoteDocument): LinkHost => ({
+    exists: (link) => actions.index().resolve(link, doc.path) !== null,
+    imageUrl(link) {
+      const path = actions.index().resolve(link, doc.path);
+      return path && imageUrl(path);
+    },
+    open: (link, beside) => actions.open(link, doc.path, beside),
+    async saveImage(file) {
+      const path = await actions.saveImage(imageName(file), new Uint8Array(await file.arrayBuffer()));
+      return `![[${actions.index().wikiTarget(path, doc.path) ?? path}]]`;
+    },
+    failed: actions.failed,
+  });
