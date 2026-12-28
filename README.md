@@ -2,11 +2,27 @@
 
 A local-first desktop notes app, meant to replace Obsidian for everyday notes.
 
-**Status:** planning. There is no app code yet.
+**Status:** step 1 of the plan works: folders, tabs, formatted markdown and safe saving. Equations render as you write them.
+
+## Run it
+
+Needs Node 22 or newer.
+
+```
+npm install
+npm start
+```
+
+On first start it asks for your notes folder. Until the app has had some use, pick a copy of your notes.
+
+## What it is for
+
 
 - Notes are plain `.md` files in a normal folder tree
 - LaTeX renders while you type: `$...$` inline, `$$...$$` block
-- Notes open side by side, to the left or right of the current one
+- `[[links]]`, pictures and tables show formatted, and links follow a note when you rename it
+- Suggestions while you type: LaTeX commands in equations, note names after `[[`, and words from your notes. `Tab` takes the first one. View > Suggest words turns the words off
+- Notes open side by side, to the left or right of the current one: `Ctrl+\` for right, `Ctrl+Shift+\` for left
 
 ## Plan
 
@@ -22,3 +38,5 @@ The full plan is in [Notes app plan](https://claude.ai/artifact/KYUi7Yu3i8cVXnUr
 ## Stack
 
 TypeScript, Electron, React, CodeMirror 6, KaTeX, Dockview.
+
+To work on the code, see [CLAUDE.md](CLAUDE.md).
