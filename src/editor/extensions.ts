@@ -6,8 +6,11 @@ import { EditorSelection, EditorState, type Extension, type StateCommand } from 
 import { drawSelection, dropCursor, EditorView, keymap } from '@codemirror/view';
 import { tags as t } from '@lezer/highlight';
 import { basicPreview } from './basicPreview';
+import { images } from './images';
+import { links } from './links';
 import { noteLanguage } from './markdown';
 import { livePreview } from './preview';
+import { tables } from './tables';
 
 /** Puts `mark` around each selection, or takes it away if it is already there. */
 const toggleMark = (mark: string): StateCommand => ({ state, dispatch }) => {
@@ -57,6 +60,9 @@ export const noteExtensions: Extension = [
   highlightSelectionMatches(),
   livePreview,
   basicPreview,
+  links,
+  images,
+  tables,
   keymap.of([
     { key: 'Mod-b', run: toggleMark('**') },
     { key: 'Mod-i', run: toggleMark('*'), preventDefault: true },

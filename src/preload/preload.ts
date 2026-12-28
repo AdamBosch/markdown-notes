@@ -4,7 +4,7 @@ import type { AppEvent, NotesApi } from '../shared/api';
 const call = (name: string) => (...args: unknown[]) => ipcRenderer.invoke(name, ...args);
 const methods = [
   'getState', 'chooseFolder', 'saveLayout', 'tree', 'read', 'write', 'createNote', 'createFolder', 'move',
-  'trash', 'search', 'words', 'saveImage', 'openPdf', 'openExternal', 'readyToClose',
+  'linkingNotes',  'trash', 'search', 'words', 'saveImage', 'openPdf', 'openExternal', 'readyToClose',
 ] as const satisfies readonly Exclude<keyof NotesApi, 'onEvent'>[];
 
 contextBridge.exposeInMainWorld('notes', {

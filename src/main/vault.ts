@@ -231,6 +231,13 @@ export class Vault {
     return seen;
   }
 
+  /** Every note that may contain links to other files. */
+  async linkingNotes(): Promise<{ path: string; text: string }[]> {
+    return [...(await this.texts())]
+      .filter(([, text]) => /\[\[|\]\(|\]:/.test(text))
+      .map(([path, text]) => ({ path, text: text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n') }));
+  }
+
   async search(query: string): Promise<SearchHit[]> {
     const needle = query.trim().toLowerCase();
     if (!needle) return [];

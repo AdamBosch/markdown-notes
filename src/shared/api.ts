@@ -56,6 +56,8 @@ export interface NotesApi {
   createFolder(folder: string, name: string): Promise<string>;
   /** Moves or renames a note or folder. Fails if something is already there. */
   move(from: string, to: string): Promise<void>;
+  /** Every note that may contain links, with its saved text. */
+  linkingNotes(): Promise<{ path: string; text: string }[]>;
   trash(path: string): Promise<void>;
   search(query: string): Promise<SearchHit[]>;
   words(): Promise<string[]>;

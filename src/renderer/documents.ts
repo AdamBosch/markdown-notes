@@ -1,7 +1,8 @@
-import { Annotation, EditorState, Text, Transaction, type TransactionSpec } from '@codemirror/state';
+import { Annotation, type ChangeSpec, ChangeSet, EditorState, type Extension, Text, Transaction, type TransactionSpec } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { noteExtensions } from '../editor/extensions';
 import type { NotesApi } from '../shared/api';
+import { type LinkIndex, linkChanges } from './links';
 
 const SAVE_DELAY = 400;
 /** Marks a change that came from another pane or from disk, so it is not passed on again. */
@@ -42,10 +43,10 @@ export class NoteDocument {
     this.hash = hash;
   }
 
-  createView(parent: HTMLElement): EditorView {
+  createView(parent: HTMLElement, extra: Extension = []): EditorView {
     const view: EditorView = new EditorView({
       parent,
-      state: EditorState.create({ doc: this.text, extensions: noteExtensions }),
+      state: EditorState.create({ doc: this.text, extensions: [noteExtensions, extra] }),
       dispatchTransactions: (transactions) => this.apply(view, transactions),
     });
     this.views.add(view);
@@ -65,6 +66,14 @@ export class NoteDocument {
       this.changeOthers(view, { changes: tr.changes });
       this.schedule();
     }
+  }
+
+  /** Changes the note from outside the editor. It shows in every pane and is saved. */
+  edit(changes: ChangeSpec): void {
+    const set = ChangeSet.of(changes, this.text.length);
+    this.text = set.apply(this.text);
+    this.changeOthers(null, { changes: set });
+    this.schedule();
   }
 
   private changeOthers(except: EditorView | null, spec: TransactionSpec): void {
@@ -247,6 +256,51 @@ export class Documents {
         this.entries.set(doc.path, entry);
       }
     });
+  }
+
+  /**
+   * Call after a move. Changes the links in every note that would no longer lead to the same
+   * file, and returns the notes where that failed.
+   */
+  async updateLinks(before: LinkIndex, from: string, to: string): Promise<string[]> {
+    const moved = (path: string) => (within(path, from) ? to + path.slice(from.length) : path);
+    const original = (path: string) => (within(path, to) ? from + path.slice(to.length) : path);
+    const after = before.map(moved);
+    const changesIn = (path: string, text: string) => linkChanges(text, { before, after, moved, oldPath: original(path), newPath: path });
+
+    // What is open can be newer than what is saved.
+    const texts = new Map((await this.api.linkingNotes()).map(({ path, text }) => [path, text]));
+    for (const { doc } of this.entries.values()) texts.set(doc.path, doc.text.toString());
+
+    const failed: string[] = [];
+    for (const [path, text] of texts) {
+      if (changesIn(path, text).length && !(await this.rewrite(path, (now) => changesIn(path, now)))) failed.push(path);
+    }
+    return failed;
+  }
+
+  private async rewrite(path: string, changesIn: (text: string) => ChangeSpec[]): Promise<boolean> {
+    // If another program saves the note in the same moment, start again from its version.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const wasOpen = this.entries.has(path);
+      let doc: NoteDocument;
+      try {
+        doc = await this.open(path);
+      } catch {
+        return false;
+      }
+      const changes = changesIn(doc.text.toString());
+      if (changes.length) doc.edit(changes);
+      await doc.save();
+      // A pane shows this note, or held it before, so its own banner asks what to do.
+      const shared = wasOpen || this.entries.get(path)!.users > 1;
+      if (!doc.dirty || shared) {
+        await this.release(doc);
+        return !doc.dirty;
+      }
+      this.forget(path);
+    }
+    return false;
   }
 
   async trash(path: string): Promise<void> {

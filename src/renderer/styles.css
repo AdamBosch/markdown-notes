@@ -112,3 +112,15 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .cm-checkbox { width: 1em; height: 1em; margin: 0 0.4em 0 0; vertical-align: -0.12em; accent-color: var(--accent); }
 .cm-hr { display: inline-block; width: 100%; vertical-align: middle; border-top: 1px solid var(--line); }
 .cm-panels { background: var(--chrome) !important; color: var(--text) !important; border-color: var(--line) !important; }
+
+/* Links, pictures and tables */
+.cm-link { color: var(--accent); }
+.cm-link-shown { cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 0.18em; }
+.cm-link-shown:hover { text-decoration-color: currentColor; }
+.cm-link-missing, .cm-link-missing * { color: var(--faint) !important; }
+.cm-image img { display: inline-block; max-width: 100%; height: auto; border-radius: 4px; vertical-align: bottom; }
+.cm-image-missing { padding: 0.1em 0.5em; border-radius: 4px; color: var(--muted); background: var(--code); font-size: 0.88em; }
+.cm-table-view { padding: 6px 0; overflow-x: auto; }
+.cm-table-view table { border-collapse: collapse; }
+.cm-table-view th, .cm-table-view td { min-width: 48px; height: 2.2em; padding: 4px 12px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+.cm-table-view th { font-weight: 650; background: var(--chrome); }

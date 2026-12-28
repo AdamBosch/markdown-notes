@@ -86,6 +86,7 @@ const handlers: Omit<NotesApi, 'onEvent'> = {
   createNote: (folder, name) => requireVault().createNote(folder, name),
   createFolder: (folder, name) => requireVault().createFolder(folder, name),
   move: (from, to) => requireVault().move(from, to),
+  linkingNotes: () => requireVault().linkingNotes(),
   trash: async (rel) => {
     const full = await requireVault().resolve(rel);
     if (full === requireVault().root) throw new Error('The notes folder itself cannot be deleted.');
