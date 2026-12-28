@@ -22,6 +22,11 @@ const menu = (label: string) =>
     items.find((item) => item.label === label)!.click();
   }, label);
 
+async function openByName() {
+  await menu('Open note by name');
+  await expect(page.getByLabel('Note name')).toBeFocused();
+}
+
 const long = Array.from({ length: 300 }, (_, i) => (i === 249 ? 'Here is the Entropy formula.' : `Line ${i + 1}`)).join('\n');
 
 test.beforeEach(async () => {
@@ -43,8 +48,7 @@ test.afterEach(async () => {
 });
 
 test('open a note by name with the keyboard, and go back to the previous one', async () => {
-  await menu('Open note by name');
-  await expect(page.getByLabel('Note name')).toBeFocused();
+  await openByName();
   await page.keyboard.type('wav');
   await expect(options()).toHaveText(['WavesPhysics']);
   await page.keyboard.press('Enter');
@@ -52,11 +56,11 @@ test('open a note by name with the keyboard, and go back to the previous one', a
   await expect(activeTab()).toHaveText('Waves');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  await menu('Open note by name');
+  await openByName();
   await page.keyboard.type('todo');
   await page.keyboard.press('Enter');
   await expect(activeTab()).toHaveText('Todo');
-  await menu('Open note by name');
+  await openByName();
   await expect(options().first()).toHaveText('WavesPhysics');
   await page.screenshot({ path: '/tmp/quick-open.png' });
   await page.keyboard.press('Enter');
@@ -69,7 +73,7 @@ test('open a note by name with the keyboard, and go back to the previous one', a
 test('move through the list with arrows, and leave with Escape', async () => {
   await page.locator('.sidebar .row', { hasText: 'Todo' }).click();
   await expect(editor()).toBeFocused();
-  await menu('Open note by name');
+  await openByName();
   await page.keyboard.type('a');
   await expect(options()).toHaveCount(2);
   await page.keyboard.press('ArrowDown');
@@ -119,6 +123,7 @@ test('results follow edits, and Ctrl opens a result to the right', async () => {
   await expect(editor()).toBeFocused();
   await page.keyboard.type('zebra ');
   await page.getByRole('button', { name: 'Search all notes' }).click();
+  await expect(page.getByLabel('Search all notes')).toBeFocused();
   await page.keyboard.type('zebra');
   await expect(hits()).toHaveText(['Todo', 'zebra plain']);
   await fs.writeFile(file('Physics/Waves.md'), 'A zebra too.\n');

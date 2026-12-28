@@ -52,7 +52,8 @@ export type AppEvent =
 export interface NotesApi {
   getState(): Promise<AppState>;
   chooseFolder(): Promise<void>;
-  saveLayout(layout: unknown): Promise<void>;
+  /** `folder` is the notes folder the layout belongs to, because another one may have been opened since. */
+  saveLayout(folder: string, layout: unknown): Promise<void>;
   tree(): Promise<TreeNode[]>;
   read(path: string): Promise<NoteContent>;
   /** `baseHash` is the version the edits started from. Pass null to overwrite whatever is there. */

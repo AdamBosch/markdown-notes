@@ -7,7 +7,7 @@ import { DocumentsContext, ImagePane, NotePane } from './panes';
 import { QuickOpen } from './QuickOpen';
 import { SearchPanel } from './SearchPanel';
 import { Sidebar, type TreeActions } from './Sidebar';
-import { folderOf, type Place, withEditor, Workspace } from './workspace';
+import { focusEditor, folderOf, type Place, withEditor, Workspace } from './workspace';
 
 const components = { note: NotePane, image: ImagePane };
 const theme: DockviewTheme = { name: 'notes', className: 'dockview-theme-notes', dndOverlayMounting: 'absolute' };
@@ -37,7 +37,7 @@ export function App({ api }: { api: NotesApi }) {
   if (!state) return null;
   if (!state.folder) return <Welcome api={api} />;
   // The key starts everything afresh when another folder is chosen.
-  return <Notes key={state.folder} api={api} folder={state.folder} />;
+  return <Notes key={state.folder} api={api} folder={state.folder} layout={state.layout} />;
 }
 
 function Welcome({ api }: { api: NotesApi }) {
@@ -54,7 +54,7 @@ function Welcome({ api }: { api: NotesApi }) {
   );
 }
 
-function Notes({ api, folder }: { api: NotesApi; folder: string }) {
+function Notes({ api, folder, layout }: { api: NotesApi; folder: string; layout: unknown }) {
   const documents = useMemo(() => new Documents(api), []);
   const workspace = useRef<Workspace | null>(null);
   const [tree, setTree] = useState<TreeNode[]>([]);
@@ -77,7 +77,11 @@ function Notes({ api, folder }: { api: NotesApi; folder: string }) {
       setError(errorMessage(problem));
     }
   }, []);
-  const refresh = useCallback(async () => setTree(await api.tree()), []);
+  const refresh = useCallback(async () => {
+    const next = await api.tree();
+    setTree(next);
+    return next;
+  }, []);
 
   useEffect(() => {
     if (!activePath) return;
@@ -88,7 +92,10 @@ function Notes({ api, folder }: { api: NotesApi; folder: string }) {
   // The note being read is the one you do not need to go to, so it is not listed as recent.
   const recentOthers = useMemo(() => recent.filter((path) => path !== activePath), [recent, activePath]);
 
-  const focusEditor = () => workspace.current?.activeEditor?.focus();
+  const focusCurrent = () => {
+    const view = workspace.current?.activeEditor;
+    if (view) focusEditor(view);
+  };
   const showFiles = () => {
     setSidebar(true);
     setSearching(false);
@@ -104,7 +111,7 @@ function Notes({ api, folder }: { api: NotesApi; folder: string }) {
     const id = workspace.current?.open(file, place);
     if (!id || file.kind !== 'note') return;
     withEditor(id, (view) => {
-      view.focus();
+      focusEditor(view);
       if (line) revealLine(view, line, query.trim());
     });
   };
@@ -152,14 +159,23 @@ function Notes({ api, folder }: { api: NotesApi; folder: string }) {
     'quick-open': () => setQuickOpen(true),
     search: showSearch,
     'close-tab': () => workspace.current?.closeActive(),
+    'open-left': () => workspace.current?.openBeside('left'),
+    'open-right': () => workspace.current?.openBeside('right'),
     'toggle-sidebar': () => setSidebar((shown) => !shown),
   };
   const latest = useRef(commands);
   latest.current = commands;
 
   useEffect(() => {
-    void attempt(refresh);
-    return api.onEvent((event) => {
+    // Dockview is ready by now, so these are the tabs from last time. Some files may be gone since.
+    const restored = [...(workspace.current?.dock.panels ?? [])];
+    void attempt(async () => workspace.current?.closeMissing(restored, await refresh()));
+
+    const saveLayout = (next: unknown) =>
+      api.saveLayout(folder, next).catch((problem) => console.error('Saving the panes failed:', problem));
+    const stopSaving = workspace.current?.onLayoutChange((next) => void saveLayout(next));
+
+    const stopEvents = api.onEvent((event) => {
       if (event.type === 'command') {
         setQuickOpen(false);
         latest.current[event.command]?.();
@@ -167,8 +183,15 @@ function Notes({ api, folder }: { api: NotesApi; folder: string }) {
       if (event.type === 'tree-changed') void refresh();
       if (event.type === 'file-changed') documents.fileChanged(event.path);
       if (event.type === 'file-removed') documents.fileRemoved(event.path);
-      if (event.type === 'closing') void documents.saveAll().then((unsaved) => api.readyToClose(unsaved));
+      if (event.type === 'closing') {
+        const layoutSaved = workspace.current && saveLayout(workspace.current.dock.toJSON());
+        void Promise.all([documents.saveAll(), layoutSaved]).then(([unsaved]) => api.readyToClose(unsaved));
+      }
     });
+    return () => {
+      stopSaving?.();
+      stopEvents();
+    };
   }, []);
 
   return (
@@ -183,7 +206,7 @@ function Notes({ api, folder }: { api: NotesApi; folder: string }) {
             setRenaming={(path) => {
               setRenaming(path);
               // Naming a new note is done, so carry on writing in it.
-              if (!path) focusEditor();
+              if (!path) focusCurrent();
             }}
             search={showSearch}
             actions={actions}
@@ -199,7 +222,7 @@ function Notes({ api, folder }: { api: NotesApi; folder: string }) {
             open={(path, place, line) => goTo({ path, kind: 'note' }, place, line)}
             close={() => {
               setSearching(false);
-              focusEditor();
+              focusCurrent();
             }}
           />
         )}
@@ -213,6 +236,7 @@ function Notes({ api, folder }: { api: NotesApi; folder: string }) {
             onReady={({ api: dock }) => {
               workspace.current = new Workspace(dock);
               dock.onDidActivePanelChange(() => setActivePath(workspace.current!.activePath));
+              workspace.current.restore(layout);
             }}
           />
         </main>
@@ -226,7 +250,7 @@ function Notes({ api, folder }: { api: NotesApi; folder: string }) {
             }}
             close={() => {
               setQuickOpen(false);
-              focusEditor();
+              focusCurrent();
             }}
           />
         )}
