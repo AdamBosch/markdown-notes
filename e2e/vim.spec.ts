@@ -220,6 +220,7 @@ test('opening a search result leaves the cursor in normal mode', async () => {
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()[0].webContents.send('event', { type: 'command', command: 'search' }),
   );
+  await expect(page.locator('.search input')).toBeFocused();
   await type('interval');
   await page.locator('.hit.line').click();
   await expect(editor()).toContainText('interval');

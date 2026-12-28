@@ -26,6 +26,7 @@
 | `src/renderer/documents.ts` | Open notes: saving, conflicts, one note in several panes |
 | `src/renderer/workspace.ts` | Opening, finding and closing tabs. Saving and restoring the panes |
 | `src/renderer/SearchPanel.tsx`, `QuickOpen.tsx` | Searching text, and opening a note by name. `match.ts` ranks names |
+| `src/renderer/styles.css` | Every colour, as a variable with a light and a dark value |
 | `src/renderer/App.tsx` | Puts it together. Menu commands go in `commands` |
 
 ## Rules
@@ -35,4 +36,5 @@
 - Never put a note's text into the page as HTML. Build elements and set `textContent`. KaTeX output is the one exception.
 - The app contacts the internet only for pictures a note links to.
 - Anything that replaces whole lines or adds blocks in the editor must be a `blockRule`. CodeMirror throws if an `inlineRule` does it.
+- Colours come from the variables at the top of `styles.css`, so both modes work. CodeMirror always thinks the page is light, so override its colours there too.
 - Every feature gets a test in `e2e/` that uses it the way a person would.

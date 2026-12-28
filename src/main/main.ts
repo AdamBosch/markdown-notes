@@ -1,9 +1,9 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, session, shell } from 'electron';
 import { watch, type FSWatcher } from 'chokidar';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { AppEvent, AppState, Command, NotesApi } from '../shared/api';
-import { Settings } from './settings';
+import { Settings, type Theme, THEMES } from './settings';
 import { kindOf, Vault } from './vault';
 
 const UI = 'app://ui';
@@ -148,6 +148,11 @@ async function serve(request: Request): Promise<Response> {
   }
 }
 
+const THEME_LABELS: Record<Theme, string> = { system: 'Same as system', light: 'Light', dark: 'Dark' };
+
+/** Shows behind the page while it loads or the window grows. The same as --page in styles.css. */
+const pageColor = () => (nativeTheme.shouldUseDarkColors ? '#1b1d21' : '#ffffff');
+
 function buildMenu(): void {
   const item = (label: string, command: Command, accelerator?: string) => ({
     label,
@@ -197,6 +202,20 @@ function buildMenu(): void {
               send({ type: 'state', state: state() });
             },
           },
+          {
+            label: 'Appearance',
+            submenu: THEMES.map((theme) => ({
+              label: THEME_LABELS[theme],
+              type: 'radio' as const,
+              checked: settings.data.theme === theme,
+              click: () => {
+                // The page's colours follow this by themselves.
+                nativeTheme.themeSource = theme;
+                settings.data.theme = theme;
+                settings.save();
+              },
+            })),
+          },
           { type: 'separator' },
           item('Open to the right', 'open-right', 'CmdOrCtrl+\\'),
           item('Open to the left', 'open-left', 'CmdOrCtrl+Shift+\\'),
@@ -222,6 +241,7 @@ function createWindow(): void {
     height: 840,
     minWidth: 480,
     minHeight: 320,
+    backgroundColor: pageColor(),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -253,6 +273,8 @@ if (!app.requestSingleInstanceLock()) {
   app.on('window-all-closed', () => app.quit());
   void app.whenReady().then(async () => {
     settings = new Settings(path.join(app.getPath('userData'), 'settings.json'));
+    nativeTheme.themeSource = settings.data.theme;
+    nativeTheme.on('updated', () => window?.setBackgroundColor(pageColor()));
     // The "+ register of the Vim keys is the clipboard. Nothing else is allowed.
     const allowed = ['clipboard-read', 'clipboard-sanitized-write'];
     session.defaultSession.setPermissionRequestHandler((_contents, permission, decide) => decide(allowed.includes(permission)));
