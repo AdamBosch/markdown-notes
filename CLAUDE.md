@@ -20,6 +20,7 @@
 | `src/editor/links.ts`, `images.ts`, `tables.ts` | Drawing links, pictures and tables. `LinkHost` is how they ask about other files |
 | `src/editor/inlineDom.ts` | Formats text inside table cells. New inline elements need a case here too |
 | `src/renderer/links.ts` | Finds what a link leads to, and updates links after a rename or move |
+| `src/editor/mathPreview.ts` | Draws equations, and moves the cursor into them |
 | `src/renderer/documents.ts` | Open notes: saving, conflicts, one note in several panes |
 | `src/renderer/workspace.ts` | Opening, finding and closing tabs. Saving and restoring the panes |
 | `src/renderer/App.tsx` | Puts it together. Menu commands go in `commands` |

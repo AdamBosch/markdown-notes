@@ -9,6 +9,7 @@ import { basicPreview } from './basicPreview';
 import { images } from './images';
 import { links } from './links';
 import { noteLanguage } from './markdown';
+import { mathPreview } from './mathPreview';
 import { livePreview } from './preview';
 import { tables } from './tables';
 
@@ -63,6 +64,7 @@ export const noteExtensions: Extension = [
   links,
   images,
   tables,
+  mathPreview,
   keymap.of([
     { key: 'Mod-b', run: toggleMark('**') },
     { key: 'Mod-i', run: toggleMark('*'), preventDefault: true },

@@ -1,7 +1,9 @@
 import type { EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 import { pictureElement, readPicture } from './images';
+import { renderLatex } from './latex';
 import { linkAttributes, linkHost, linkParts } from './links';
+import { fillEquation } from './mathPreview';
 
 /*
  * Builds page elements from the markdown inside a line. The editor's own text does not need this,
@@ -39,6 +41,11 @@ function renderNode(parent: HTMLElement, node: SyntaxNode, state: EditorState, r
     // Inside a table a bar has to be written \|, even in code.
     add('cm-code').textContent = state.sliceDoc(open.to, close.from).replaceAll('\\|', '|');
     return;
+  }
+  if (node.name === 'InlineMath') {
+    const [open, close] = node.getChildren('MathMark');
+    const latex = state.sliceDoc(open.to, close.from).replaceAll('\\|', '|').trim();
+    return fillEquation(add('cm-math'), renderLatex(latex, open.to - open.from === 2));
   }
   if (node.name === 'Escape') return parent.append(text.slice(1));
   if (node.name === 'HTMLTag' && /^<br\s*\/?>$/i.test(text)) return parent.append(document.createElement('br'));

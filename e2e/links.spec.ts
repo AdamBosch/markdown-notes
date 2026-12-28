@@ -154,6 +154,13 @@ test('tables are drawn, and open for editing at the clicked cell', async () => {
   await expect(editor()).toContainText('Some text.');
 });
 
+test('equations are drawn inside tables', async () => {
+  await fs.writeFile(file('Home.md'), 'Top\n\n| a | b |\n| - | - |\n| $x^2$ | $\\frac{$ |\n| $\\left\\|x\\right\\|$ | |\n\nLast line.\n');
+  const table = page.locator('.cm-table-view');
+  await expect(table.locator('.katex')).toHaveCount(2);
+  await expect(table.locator('.cm-math-error')).toHaveCount(1);
+});
+
 test('the arrow keys move into a table and out of it', async () => {
   const table = page.locator('.cm-table-view');
   await page.locator('.cm-line', { hasText: 'Last line.' }).click();

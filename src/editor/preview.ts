@@ -1,6 +1,6 @@
 import { syntaxTree } from '@codemirror/language';
 import { type EditorState, type Extension, Facet, type Range, StateEffect, StateField, type Transaction } from '@codemirror/state';
-import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
+import { type Command, Decoration, type DecorationSet, EditorView, keymap, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import type { SyntaxNodeRef } from '@lezer/common';
 
 /*
@@ -149,3 +149,40 @@ export const livePreview: Extension = [
 ];
 
 export const hide = Decoration.replace({});
+
+/** Up and down enter a rendered block at its nearest line, where they would otherwise jump over it. */
+const enterBlock = (name: string, down: boolean): Command => (view) => {
+  const { state } = view;
+  const { main, ranges } = state.selection;
+  if (ranges.length > 1 || !main.empty) return false;
+  const line = state.doc.lineAt(main.head);
+  const number = line.number + (down ? 1 : -1);
+  if (number < 1 || number > state.doc.lines) return false;
+  // A long line takes several rows on screen. Only its last or first row leads out.
+  const moved = view.moveVertically(main, down).head;
+  if (moved !== main.head && moved >= line.from && moved <= line.to) return false;
+
+  const next = state.doc.line(number);
+  let anchor = -1;
+  syntaxTree(state).iterate({
+    from: next.from,
+    to: next.to,
+    enter(node) {
+      if (node.name !== name) return;
+      const edge = down ? node.from : node.to;
+      if (edge < next.from || edge > next.to || (main.head >= node.from && main.head <= node.to)) return;
+      const column = next.from + main.head - line.from;
+      anchor = Math.max(node.from, next.from, Math.min(column, node.to, next.to));
+    },
+  });
+  if (anchor < 0) return false;
+  view.dispatch({ selection: { anchor }, scrollIntoView: true, userEvent: 'select' });
+  return true;
+};
+
+/** Lets the arrow keys enter blocks of this kind that a `blockRule` draws. */
+export const arrowsEnter = (name: string): Extension =>
+  keymap.of([
+    { key: 'ArrowDown', run: enterBlock(name, true) },
+    { key: 'ArrowUp', run: enterBlock(name, false) },
+  ]);
