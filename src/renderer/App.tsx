@@ -23,7 +23,7 @@ export function App({ api }: { api: NotesApi }) {
   if (!state) return null;
   if (!state.folder) return <Welcome api={api} />;
   // The key starts everything afresh when another folder is chosen.
-  return <Notes key={state.folder} api={api} folder={state.folder} />;
+  return <Notes key={state.folder} api={api} folder={state.folder} layout={state.layout} />;
 }
 
 function Welcome({ api }: { api: NotesApi }) {
@@ -40,7 +40,7 @@ function Welcome({ api }: { api: NotesApi }) {
   );
 }
 
-function Notes({ api, folder }: { api: NotesApi; folder: string }) {
+function Notes({ api, folder, layout }: { api: NotesApi; folder: string; layout: unknown }) {
   const documents = useMemo(() => new Documents(api), []);
   const workspace = useRef<Workspace | null>(null);
   const [tree, setTree] = useState<TreeNode[]>([]);
@@ -58,7 +58,11 @@ function Notes({ api, folder }: { api: NotesApi; folder: string }) {
       setError(errorMessage(problem));
     }
   }, []);
-  const refresh = useCallback(async () => setTree(await api.tree()), []);
+  const refresh = useCallback(async () => {
+    const next = await api.tree();
+    setTree(next);
+    return next;
+  }, []);
 
   const actions: TreeActions = {
     open: (node, place) => {
@@ -101,20 +105,36 @@ function Notes({ api, folder }: { api: NotesApi; folder: string }) {
     'new-note': () => actions.createNote(folderOf(workspace.current?.activePath ?? '')),
     'new-folder': () => actions.createFolder(folderOf(workspace.current?.activePath ?? '')),
     'close-tab': () => workspace.current?.closeActive(),
+    'open-left': () => workspace.current?.openBeside('left'),
+    'open-right': () => workspace.current?.openBeside('right'),
     'toggle-sidebar': () => setSidebar((shown) => !shown),
   };
   const latest = useRef(commands);
   latest.current = commands;
 
   useEffect(() => {
-    void attempt(refresh);
-    return api.onEvent((event) => {
+    // Dockview is ready by now, so these are the tabs from last time. Some files may be gone since.
+    const restored = [...(workspace.current?.dock.panels ?? [])];
+    void attempt(async () => workspace.current?.closeMissing(restored, await refresh()));
+
+    const saveLayout = (next: unknown) =>
+      api.saveLayout(folder, next).catch((problem) => console.error('Saving the panes failed:', problem));
+    const stopSaving = workspace.current?.onLayoutChange((next) => void saveLayout(next));
+
+    const stopEvents = api.onEvent((event) => {
       if (event.type === 'command') latest.current[event.command]?.();
       if (event.type === 'tree-changed') void refresh();
       if (event.type === 'file-changed') documents.fileChanged(event.path);
       if (event.type === 'file-removed') documents.fileRemoved(event.path);
-      if (event.type === 'closing') void documents.saveAll().then((unsaved) => api.readyToClose(unsaved));
+      if (event.type === 'closing') {
+        const layoutSaved = workspace.current && saveLayout(workspace.current.dock.toJSON());
+        void Promise.all([documents.saveAll(), layoutSaved]).then(([unsaved]) => api.readyToClose(unsaved));
+      }
     });
+    return () => {
+      stopSaving?.();
+      stopEvents();
+    };
   }, []);
 
   return (
@@ -144,6 +164,7 @@ function Notes({ api, folder }: { api: NotesApi; folder: string }) {
             onReady={({ api: dock }) => {
               workspace.current = new Workspace(dock);
               dock.onDidActivePanelChange(() => setActivePath(workspace.current!.activePath));
+              workspace.current.restore(layout);
             }}
           />
         </main>

@@ -1,10 +1,12 @@
-import type { DockviewApi, IDockviewPanel } from 'dockview-react';
+import type { DockviewApi, IDockviewPanel, SerializedDockview } from 'dockview-react';
 import type { EditorView } from '@codemirror/view';
 import type { TreeNode } from '../shared/api';
 
 export interface PaneParams {
   path: string;
 }
+
+const LAYOUT_SAVE_DELAY = 300;
 
 export type Place = 'tab' | 'left' | 'right';
 
@@ -49,6 +51,43 @@ export class Workspace {
     });
   }
 
+  /** Shows the current note or picture a second time, in a new pane beside this one. */
+  openBeside(place: 'left' | 'right'): void {
+    const panel = this.dock.activePanel;
+    if (!panel) return;
+    this.open({ path: pathOf(panel), kind: panel.view.contentComponent === 'image' ? 'image' : 'note' }, place);
+  }
+
+  /** Puts back the panes from last time. A layout that cannot be read is ignored. */
+  restore(layout: unknown): void {
+    if (!layout) return;
+    try {
+      this.dock.fromJSON(layout as SerializedDockview);
+    } catch (error) {
+      console.error('The saved panes could not be restored:', error);
+      this.dock.clear();
+    }
+  }
+
+  /** Calls `save` shortly after the panes change. The returned function stops, saving first if needed. */
+  onLayoutChange(save: (layout: unknown) => void): () => void {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const saveNow = () => {
+      timer = undefined;
+      save(this.dock.toJSON());
+    };
+    const listener = this.dock.onDidLayoutChange(() => {
+      clearTimeout(timer);
+      timer = setTimeout(saveNow, LAYOUT_SAVE_DELAY);
+    });
+    return () => {
+      listener.dispose();
+      if (timer === undefined) return;
+      clearTimeout(timer);
+      saveNow();
+    };
+  }
+
   closeActive(): void {
     this.dock.activePanel?.api.close();
   }
@@ -66,5 +105,18 @@ export class Workspace {
 
   closeUnder(path: string): void {
     for (const panel of [...this.dock.panels]) if (isWithin(pathOf(panel), path)) panel.api.close();
+  }
+
+  /** Closes those of `panels` whose file is not in `tree`. */
+  closeMissing(panels: IDockviewPanel[], tree: TreeNode[]): void {
+    const paths = new Set<string>();
+    const add = (nodes: TreeNode[]) => {
+      for (const node of nodes) {
+        paths.add(node.path);
+        add(node.children ?? []);
+      }
+    };
+    add(tree);
+    for (const panel of panels) if (!paths.has(pathOf(panel))) panel.api.close();
   }
 }

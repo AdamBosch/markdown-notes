@@ -20,7 +20,7 @@ On first start it asks for your notes folder. Until the app has had some use, pi
 
 - Notes are plain `.md` files in a normal folder tree
 - LaTeX renders while you type: `$...$` inline, `$$...$$` block
-- Notes open side by side, to the left or right of the current one
+- Notes open side by side, to the left or right of the current one: `Ctrl+\` for right, `Ctrl+Shift+\` for left
 
 ## Plan
 
