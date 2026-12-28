@@ -7,6 +7,7 @@ import { DocumentsContext, ImagePane, NotePane } from './panes';
 import { QuickOpen } from './QuickOpen';
 import { SearchPanel } from './SearchPanel';
 import { Sidebar, type TreeActions } from './Sidebar';
+import { useWordSuggestions } from './words';
 import { focusEditor, folderOf, type Place, withEditor, Workspace } from './workspace';
 
 const components = { note: NotePane, image: ImagePane };
@@ -37,7 +38,7 @@ export function App({ api }: { api: NotesApi }) {
   if (!state) return null;
   if (!state.folder) return <Welcome api={api} />;
   // The key starts everything afresh when another folder is chosen.
-  return <Notes key={state.folder} api={api} folder={state.folder} layout={state.layout} />;
+  return <Notes key={state.folder} api={api} folder={state.folder} layout={state.layout} wordSuggestions={state.wordSuggestions} />;
 }
 
 function Welcome({ api }: { api: NotesApi }) {
@@ -54,7 +55,8 @@ function Welcome({ api }: { api: NotesApi }) {
   );
 }
 
-function Notes({ api, folder, layout }: { api: NotesApi; folder: string; layout: unknown }) {
+function Notes({ api, folder, layout, wordSuggestions }: { api: NotesApi; folder: string; layout: unknown; wordSuggestions: boolean }) {
+  useWordSuggestions(api, wordSuggestions);
   const documents = useMemo(() => new Documents(api), []);
   const workspace = useRef<Workspace | null>(null);
   const [tree, setTree] = useState<TreeNode[]>([]);

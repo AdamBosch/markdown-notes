@@ -175,6 +175,16 @@ function buildMenu(): void {
         label: '&View',
         submenu: [
           item('Show or hide sidebar', 'toggle-sidebar', 'CmdOrCtrl+Shift+E'),
+          {
+            label: 'Suggest words',
+            type: 'checkbox',
+            checked: settings.data.wordSuggestions,
+            click: ({ checked }) => {
+              settings.data.wordSuggestions = checked;
+              settings.save();
+              send({ type: 'state', state: state() });
+            },
+          },
           { type: 'separator' },
           item('Open to the right', 'open-right', 'CmdOrCtrl+\\'),
           item('Open to the left', 'open-left', 'CmdOrCtrl+Shift+\\'),
