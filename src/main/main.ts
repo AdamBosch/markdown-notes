@@ -35,6 +35,7 @@ function state(): AppState {
     layout: vault ? (settings.data.layouts[vault.root] ?? null) : null,
     wordSuggestions: settings.data.wordSuggestions,
     vimKeys: settings.data.vimKeys,
+    vimClipboard: settings.data.vimClipboard,
   };
 }
 
@@ -247,6 +248,16 @@ function buildMenu(): void {
             },
           },
           {
+            label: 'Vim keys use the clipboard',
+            type: 'checkbox',
+            checked: settings.data.vimClipboard,
+            click: ({ checked }) => {
+              settings.data.vimClipboard = checked;
+              settings.save();
+              send({ type: 'state', state: state() });
+            },
+          },
+          {
             label: 'Appearance',
             submenu: THEMES.map((theme) => ({
               label: THEME_LABELS[theme],
@@ -321,7 +332,7 @@ if (!app.requestSingleInstanceLock()) {
     settings = new Settings(path.join(app.getPath('userData'), 'settings.json'));
     nativeTheme.themeSource = settings.data.theme;
     nativeTheme.on('updated', () => window?.setBackgroundColor(pageColor()));
-    // The "+ register of the Vim keys is the clipboard. Nothing else is allowed.
+    // The Vim keys copy to the clipboard and paste from it. Nothing else is allowed.
     const allowed = ['clipboard-read', 'clipboard-sanitized-write'];
     session.defaultSession.setPermissionRequestHandler((_contents, permission, decide) => decide(allowed.includes(permission)));
     session.defaultSession.setSpellCheckerEnabled(false);
