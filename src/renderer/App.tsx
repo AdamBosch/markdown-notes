@@ -333,6 +333,7 @@ function Notes({ api, folder, layout, wordSuggestions }: { api: NotesApi; folder
                 defaultRenderer="always"
                 disableFloatingGroups
                 watermarkComponent={Empty}
+                getTabContextMenuItems={({ panel }) => workspace.current?.tabMenu(panel) ?? []}
                 onReady={({ api: dock }) => {
                   workspace.current = new Workspace(dock);
                   dock.onDidActivePanelChange(() => setActivePath(workspace.current!.activePath));
