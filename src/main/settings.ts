@@ -9,13 +9,14 @@ interface Data {
   layouts: Record<string, unknown>;
   wordSuggestions: boolean;
   vimKeys: boolean;
+  vimClipboard: boolean;
   /** `system` follows the computer's own setting. */
   theme: Theme;
 }
 
 /** App settings. They live outside the notes folder, so it holds only notes. */
 export class Settings {
-  readonly data: Data = { folder: null, layouts: {}, wordSuggestions: true, vimKeys: false, theme: 'system' };
+  readonly data: Data = { folder: null, layouts: {}, wordSuggestions: true, vimKeys: false, vimClipboard: true, theme: 'system' };
 
   constructor(private file: string) {
     try {
