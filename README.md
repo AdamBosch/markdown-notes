@@ -49,7 +49,7 @@ On first start it asks for your notes folder. Until the app has had some use, pi
 - Suggestions while you type: LaTeX commands in equations, note names after `[[`, and words from your notes. `Tab` takes the first one. View > Suggest words turns the words off
 - Calendar: `Ctrl+Shift+A` shows a month or week. Click a day or hour to add an event or task, and drag it to move it. Each one is a note in the `Calendar` folder, with its date, times, location and tags at the top
 - `#tags` work in notes and on the calendar. Click one to find everything with it, or search for `tag:#work`, which also finds `#work/meeting`
-- Vim keys, if you want them: View > Vim keys. `:w` saves now, `:q` closes the tab and `"+y` copies to the clipboard. The app keeps `Ctrl+A`, `B`, `F`, `I`, `N`, `O`, `V`, `W` and `X`, so select a block with `Ctrl+Q`
+- Vim keys, if you want them: View > Vim keys. `:w` saves now, `:q` closes the tab. `y`, `d` and `p` use the normal clipboard; View > Vim keys use the clipboard turns that off, and then `"+y` and `"+p` still do. The app keeps `Ctrl+A`, `B`, `F`, `I`, `N`, `O`, `V`, `W` and `X`, so select a block with `Ctrl+Q`
 - Light and dark: View > Appearance picks one, or follows the system
 - Notes open side by side, to the left or right of the current one: `Ctrl+\` for right, `Ctrl+Shift+\` for left
 

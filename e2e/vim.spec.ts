@@ -19,11 +19,19 @@ const press = async (...keys: string[]) => {
 };
 const saved = (name = 'Draft') => expect.poll(() => fs.readFile(path.join(base, `notes/${name}.md`), 'utf8'));
 
-const toggleVim = () =>
-  app.evaluate(({ Menu }) => {
+const toggle = (label: string) =>
+  app.evaluate(({ Menu }, label) => {
     const view = Menu.getApplicationMenu()!.items.find((item) => item.label === '&View')!;
-    view.submenu!.items.find((entry) => entry.label === 'Vim keys')!.click();
-  });
+    view.submenu!.items.find((entry) => entry.label === label)!.click();
+  }, label);
+const toggleVim = () => toggle('Vim keys');
+const clipboard = () => expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText()));
+/** Copies in another program, then comes back to the app. */
+async function copyElsewhere(text: string) {
+  await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), text);
+  await page.evaluate(() => dispatchEvent(new Event('focus')));
+  await page.waitForTimeout(150);
+}
 
 async function start() {
   app = await _electron.launch({ args: ['.', '--no-sandbox', `--user-data-dir=${base}/settings`] });
@@ -43,7 +51,7 @@ test.beforeEach(async () => {
   base = await fs.realpath(await fs.mkdtemp(path.join(tmpdir(), 'notes-app-')));
   await fs.mkdir(path.join(base, 'notes'));
   await fs.mkdir(path.join(base, 'settings'));
-  await fs.writeFile(path.join(base, 'settings/settings.json'), JSON.stringify({ folder: path.join(base, 'notes'), vimKeys: true }));
+  await fs.writeFile(path.join(base, 'settings/settings.json'), JSON.stringify({ folder: path.join(base, 'notes'), vimKeys: true, vimClipboard: false }));
   await fs.writeFile(path.join(base, 'notes/Waves.md'), 'interference interference interval\n');
 });
 test.afterEach(async () => {
@@ -52,7 +60,7 @@ test.afterEach(async () => {
 });
 
 test('Vim keys are off at first, and the menu turns them on for good', async () => {
-  await fs.writeFile(path.join(base, 'settings/settings.json'), JSON.stringify({ folder: path.join(base, 'notes') }));
+  await fs.writeFile(path.join(base, 'settings/settings.json'), JSON.stringify({ folder: path.join(base, 'notes'), vimClipboard: false }));
   await fs.writeFile(path.join(base, 'notes/Draft.md'), '');
   await start();
   await row('Draft').click();
@@ -172,17 +180,80 @@ test('the shortcuts of the app keep working', async () => {
   await expect(editor()).toBeFocused();
 });
 
-test('copy and paste with the clipboard', async () => {
-  await open('one two\n');
-  await type('"+yw');
-  await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('one ');
-  await app.evaluate(({ clipboard }) => clipboard.writeText('new '));
-  await type('"+P');
-  await saved().toBe('new one two\n');
-  await type('u0ve');
-  await press('Control+c');
-  await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('one');
-  await expect(status()).toContainText('NORMAL');
+// Every other test here leaves the clipboard alone.
+test.describe('the clipboard', { tag: '@clipboard' }, () => {
+  // On is what people get when they have never chosen.
+  const shareClipboard = () =>
+    fs.writeFile(path.join(base, 'settings/settings.json'), JSON.stringify({ folder: path.join(base, 'notes'), vimKeys: true }));
+
+  test('copy and paste with the clipboard', async () => {
+    await open('one two\n');
+    await type('"+yw');
+    await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('one ');
+    await app.evaluate(({ clipboard }) => clipboard.writeText('new '));
+    await type('"+P');
+    await saved().toBe('new one two\n');
+    await type('u0ve');
+    await press('Control+c');
+    await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('one');
+    await expect(status()).toContainText('NORMAL');
+  });
+
+  test('y, d and p use the normal clipboard', async () => {
+    await shareClipboard();
+    await open('one two\nthree\n');
+    await type('yw');
+    await clipboard().toBe('one ');
+    await type('jdd');
+    await clipboard().toBe('three\n');
+    await type('ggP');
+    await saved().toBe('three\none two\n');
+
+    await copyElsewhere('new ');
+    await type('P');
+    await saved().toBe('new three\none two\n');
+    await copyElsewhere('a line\r\n');
+    await type('p');
+    await saved().toBe('new three\na line\none two\n');
+
+    // A named register keeps its text to itself.
+    await type('gg"ayyGp');
+    await clipboard().toBe('a line\r\n');
+    await saved().toBe('new three\na line\none two\n\na line');
+  });
+
+  test('text copied elsewhere in the app can be pasted with p', async () => {
+    await shareClipboard();
+    await open('one\n');
+    await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0].webContents.send('event', { type: 'command', command: 'search' }),
+    );
+    await expect(page.locator('.search input')).toBeFocused();
+    await type('found');
+    await press('Control+a', 'Control+c');
+    await clipboard().toBe('found');
+    await editor().click();
+    await type('ggP');
+    await saved().toBe('foundone\n');
+  });
+
+  test('sharing the clipboard can be switched off, and stays off', async () => {
+    await shareClipboard();
+    await open('one two\n');
+    await toggle('Vim keys use the clipboard');
+    await copyElsewhere('mine');
+    await type('ywP');
+    await saved().toBe('one one two\n');
+    await clipboard().toBe('mine');
+    await app.close();
+    await start();
+    await expect(status()).toContainText('NORMAL');
+    await expect(editor()).toBeFocused();
+    await copyElsewhere('still mine');
+    await type('ggyw');
+    await page.waitForTimeout(200);
+    await clipboard().toBe('still mine');
+  });
 });
 
 test('search, replace, save and close with commands', async () => {

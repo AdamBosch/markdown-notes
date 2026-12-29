@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type NoteLink, revealHeading } from '../editor/links';
 import { refreshPreview } from '../editor/preview';
 import { revealLine } from '../editor/reveal';
+import { shareClipboard } from '../editor/vimClipboard';
 import { CALENDAR_FOLDER, type Entry, entryChanges, type EntryFields, fileNameFor, readEntry } from '../shared/calendar';
 import { searchedText } from '../shared/tags';
 import type { AppState, Command, NotesApi, TreeNode } from '../shared/api';
@@ -41,6 +42,9 @@ export function App({ api }: { api: NotesApi }) {
     void api.getState().then(setState);
     return stop;
   }, []);
+
+  const shareVim = !!state?.vimKeys && state.vimClipboard;
+  useEffect(() => (shareVim ? shareClipboard() : undefined), [shareVim]);
 
   if (!state) return null;
   return (
