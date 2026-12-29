@@ -1,8 +1,8 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, type MenuItem, nativeTheme, net, protocol, session, shell } from 'electron';
 import { watch, type FSWatcher } from 'chokidar';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { AppEvent, AppState, Command, NotesApi } from '../shared/api';
+import type { AppEvent, AppState, Command, MenuEntry, NotesApi } from '../shared/api';
 import { Settings, type Theme, THEMES } from './settings';
 import { kindOf, Vault } from './vault';
 
@@ -66,6 +66,29 @@ async function openVault(folder: string): Promise<void> {
     .on('error', (error) => console.error('Watching the notes folder failed:', error));
 }
 
+/** On Linux the system's menu bar ignores dark mode, so the page draws it. See MenuBar.tsx. */
+const DRAW_MENU = process.platform !== 'darwin';
+
+const shortcut = (item: MenuItem) => {
+  // Entries with a role, such as Copy, keep their shortcut here. Electron's types leave it out.
+  const { getDefaultRoleAccelerator } = item as { getDefaultRoleAccelerator?: () => string | undefined };
+  return String(item.accelerator ?? getDefaultRoleAccelerator?.call(item) ?? '')
+    .replace(/CmdOrCtrl|CommandOrControl|Control/g, 'Ctrl')
+    .replace(/Plus$/, '+');
+};
+
+/** An entry's id is its place in the menu, such as 2.0. */
+const menuEntries = (menu: Menu, prefix = ''): MenuEntry[] =>
+  menu.items.map((item, index) => ({
+    id: `${prefix}${index}`,
+    label: item.label.replace('&', ''),
+    type: item.type,
+    checked: item.checked,
+    shortcut: shortcut(item),
+    mnemonic: (/&(.)/.exec(item.label)?.[1] ?? item.label.charAt(0)).toLowerCase(),
+    submenu: item.submenu ? menuEntries(item.submenu, `${prefix}${index}.`) : undefined,
+  }));
+
 const handlers: Omit<NotesApi, 'onEvent'> = {
   getState: async () => state(),
   chooseFolder: async () => {
@@ -104,6 +127,24 @@ const handlers: Omit<NotesApi, 'onEvent'> = {
   openExternal: async (url) => {
     if (!/^(https?|mailto):/i.test(url)) throw new Error('Only web and email links can be opened.');
     await shell.openExternal(url);
+  },
+  menu: async () => (DRAW_MENU ? menuEntries(Menu.getApplicationMenu()!) : []),
+  runMenuItem: async (id) => {
+    let menu: Menu | undefined = Menu.getApplicationMenu()!;
+    let item: MenuItem | undefined;
+    for (const index of id.split('.')) {
+      item = menu?.items[Number(index)];
+      menu = item?.submenu;
+    }
+    if (!item || item.submenu) throw new Error('There is no such menu item.');
+    if (item.role === 'undo' || item.role === 'redo') {
+      // The role misses changes the editor made itself, such as a paste. The keys reach the note's own history.
+      const key = { keyCode: 'Z', modifiers: item.role === 'undo' ? ['control' as const] : ['control' as const, 'shift' as const] };
+      window?.webContents.sendInputEvent({ type: 'rawKeyDown', ...key });
+      window?.webContents.sendInputEvent({ type: 'keyUp', ...key });
+      return;
+    }
+    item.click({}, window, window?.webContents);
   },
   readyToClose: async (unsaved) => {
     if (unsaved.length) {
@@ -251,6 +292,8 @@ function createWindow(): void {
       spellcheck: false,
     },
   });
+  // Only hidden: its shortcuts keep working.
+  if (DRAW_MENU) window.setMenuBarVisibility(false);
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', (event) => event.preventDefault());
   window.webContents.on('render-process-gone', () => (canClose = true));
