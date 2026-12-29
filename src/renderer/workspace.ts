@@ -1,10 +1,12 @@
-import type { DockviewApi, IDockviewPanel, SerializedDockview } from 'dockview-react';
+import type { DockviewApi, IDockviewPanel, IDockviewReactProps, SerializedDockview } from 'dockview-react';
 import type { EditorView } from '@codemirror/view';
 import type { TreeNode } from '../shared/api';
 
 export interface PaneParams {
   path: string;
 }
+
+type TabMenuItem = ReturnType<NonNullable<IDockviewReactProps['getTabContextMenuItems']>>[number];
 
 const LAYOUT_SAVE_DELAY = 300;
 
@@ -112,6 +114,55 @@ export class Workspace {
     if (!panel) return;
     if (panel.view.contentComponent === 'calendar') return this.openCalendar(place);
     this.open({ path: pathOf(panel), kind: panel.view.contentComponent === 'image' ? 'image' : 'note' }, place);
+  }
+
+  /** The nearest pane directly to the left or right of `group`. */
+  private groupBeside(group: IDockviewPanel['group'], side: 'left' | 'right'): IDockviewPanel['group'] | undefined {
+    const from = group.element.getBoundingClientRect();
+    return this.dock.groups
+      .map((other) => {
+        const box = other.element.getBoundingClientRect();
+        return {
+          other,
+          distance: side === 'right' ? box.left - from.right : from.left - box.right,
+          overlap: Math.min(box.bottom, from.bottom) - Math.max(box.top, from.top),
+        };
+      })
+      // Panes may share a border, so allow for a small overlap sideways.
+      .filter(({ other, distance, overlap }) => other !== group && distance > -5 && overlap > 5)
+      .sort((a, b) => a.distance - b.distance || b.overlap - a.overlap)[0]?.other;
+  }
+
+  /**
+   * Moves a tab to the pane on that side, or to a new one if there is none. The only tab of the
+   * outermost pane cannot go further, so it is shown a second time instead.
+   */
+  showOn(panel: IDockviewPanel, side: 'left' | 'right'): void {
+    const beside = this.groupBeside(panel.group, side);
+    if (beside) {
+      const same = beside.panels.find((other) => pathOf(other) === pathOf(panel));
+      if (!same) return panel.api.moveTo({ group: beside });
+      // It is already there. One pane does not need the same note twice.
+      panel.api.close();
+      same.api.setActive();
+    } else if (panel.group.panels.length > 1) {
+      panel.api.moveTo({ group: panel.group, position: side });
+    } else {
+      panel.api.setActive();
+      this.openBeside(side);
+    }
+  }
+
+  /** What a right-click on a tab offers. */
+  tabMenu(panel: IDockviewPanel): TabMenuItem[] {
+    const others = panel.group.panels.filter((other) => other !== panel);
+    return [
+      { label: 'Show on the right', action: () => this.showOn(panel, 'right') },
+      { label: 'Show on the left', action: () => this.showOn(panel, 'left') },
+      'separator',
+      { label: 'Close', action: () => panel.api.close() },
+      { label: 'Close other tabs', disabled: !others.length, action: () => others.forEach((other) => other.api.close()) },
+    ];
   }
 
   /** Puts back the panes from last time. A layout that cannot be read is ignored. */

@@ -33,7 +33,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 
 #root { display: flex; flex-direction: column; }
 .app { display: flex; flex: 1; min-height: 0; }
-.workspace { flex: 1; min-width: 0; height: 100%; }
+.workspace { isolation: isolate; flex: 1; min-width: 0; height: 100%; }
 
 /* Sidebar */
 .sidebar { width: 250px; flex: none; display: flex; flex-direction: column; background: var(--chrome); border-right: 1px solid var(--line); user-select: none; }
@@ -102,7 +102,11 @@ mark { color: var(--text); background: var(--match); border-radius: 2px; }
 .quick-open footer { padding: 6px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
 
 /* Tabs and panes */
+.dv-context-menu { min-width: 170px; padding: 4px; color: var(--text); background: var(--page); border: 1px solid var(--line); border-radius: 7px; box-shadow: 0 6px 24px rgb(0 0 0 / 0.2); }
+.dv-context-menu .dv-context-menu-item { padding: 5px 10px; border-radius: 4px; font: inherit; }
+.dv-context-menu .dv-context-menu-item:not(.dv-context-menu-item--disabled):hover { background: var(--hover); }
 .dockview-theme-notes {
+  --dv-overlay-z-index: 999;
   --dv-group-view-background-color: var(--page);
   --dv-tabs-and-actions-container-background-color: var(--chrome);
   --dv-tabs-and-actions-container-height: 36px;

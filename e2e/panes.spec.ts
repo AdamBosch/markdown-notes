@@ -72,6 +72,47 @@ test('the menu opens the current note to the right and to the left', async () =>
   await expect.poll(panes).toEqual(['left text', 'new right text', 'new right text']);
 });
 
+test('right-click on a tab shows it on the right or left', async () => {
+  const choose = async (name: string, label: string, which = 0) => {
+    await tab(name).nth(which).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: label, exact: true }).click();
+    await expect(page.locator('.dv-context-menu')).toHaveCount(0);
+  };
+  await row('Left').click();
+  await row('Right').click();
+  await expect(editor()).toHaveText('right text');
+
+  // A tab that is not the current one moves too, into a new pane.
+  await choose('Left', 'Show on the left');
+  await expect.poll(panes).toEqual(['left text', 'right text']);
+  await expect(tab('Left')).toHaveCount(1);
+  await expect(row('Left')).toHaveClass(/current/);
+
+  // With a pane already on that side, it joins that pane.
+  await choose('Left', 'Show on the right');
+  await expect.poll(panes).toEqual(['left text']);
+  await expect(tab('Right')).toHaveCount(1);
+  await page.locator('.cm-content:visible').click();
+  await page.keyboard.press('Control+End');
+  await page.keyboard.type(' moved');
+  await expect.poll(() => fs.readFile(file('Left.md'), 'utf8')).toBe('left text moved');
+
+  // The only tab is shown twice, and going back leaves it once.
+  await choose('Right', 'Close');
+  await choose('Left', 'Show on the right');
+  await expect.poll(panes).toEqual(['left text moved', 'left text moved']);
+  await choose('Left', 'Show on the right');
+  await expect.poll(panes).toEqual(['left text moved']);
+  await expect(tab('Left')).toHaveCount(1);
+
+  await row('Right').click();
+  await tab('Left').click({ button: 'right' });
+  await page.screenshot({ path: '/tmp/tab-menu.png' });
+  await page.getByRole('menuitem', { name: 'Close other tabs' }).click();
+  await expect(tab('Right')).toHaveCount(0);
+  await expect(editor()).toHaveText('left text moved');
+});
+
 test('panes come back after a restart, in the same places and sizes', async () => {
   await row('Left').click();
   await expect(editor()).toHaveText('left text');
