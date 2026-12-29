@@ -279,6 +279,13 @@ export class Documents {
     return failed;
   }
 
+  /** Changes a note that may not be open, and saves it. Fails if that is not possible. */
+  async change(path: string, changesIn: (text: string) => ChangeSpec[]): Promise<void> {
+    if (!(await this.rewrite(path, changesIn))) {
+      throw new Error('The note could not be saved. Open it to see why.');
+    }
+  }
+
   private async rewrite(path: string, changesIn: (text: string) => ChangeSpec[]): Promise<boolean> {
     // If another program saves the note in the same moment, start again from its version.
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -289,8 +296,13 @@ export class Documents {
       } catch {
         return false;
       }
-      const changes = changesIn(doc.text.toString());
-      if (changes.length) doc.edit(changes);
+      try {
+        const changes = changesIn(doc.text.toString());
+        if (changes.length) doc.edit(changes);
+      } catch (error) {
+        await this.release(doc);
+        throw error;
+      }
       await doc.save();
       // A pane shows this note, or held it before, so its own banner asks what to do.
       const shared = wasOpen || this.entries.get(path)!.users > 1;

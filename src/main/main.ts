@@ -88,6 +88,8 @@ const handlers: Omit<NotesApi, 'onEvent'> = {
   createFolder: (folder, name) => requireVault().createFolder(folder, name),
   move: (from, to) => requireVault().move(from, to),
   linkingNotes: () => requireVault().linkingNotes(),
+  calendarNotes: () => requireVault().calendarNotes(),
+  tags: () => requireVault().tags(),
   trash: async (rel) => {
     const full = await requireVault().resolve(rel);
     if (full === requireVault().root) throw new Error('The notes folder itself cannot be deleted.');
@@ -181,6 +183,8 @@ function buildMenu(): void {
       {
         label: '&View',
         submenu: [
+          item('Calendar', 'calendar', 'CmdOrCtrl+Shift+A'),
+          { type: 'separator' },
           item('Show or hide sidebar', 'toggle-sidebar', 'CmdOrCtrl+Shift+E'),
           {
             label: 'Suggest words',

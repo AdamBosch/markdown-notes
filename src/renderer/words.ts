@@ -1,19 +1,19 @@
 import { useEffect } from 'react';
-import { setKnownWords } from '../editor/autocomplete';
+import { setKnownTags, setKnownWords } from '../editor/autocomplete';
 import type { NotesApi } from '../shared/api';
 
 const REFRESH_DELAY = 1500;
 
-/** Keeps the editor's word suggestions in step with the notes, or empty when they are off. */
-export function useWordSuggestions(api: NotesApi, enabled: boolean): void {
+/** Gives the editor a list from the notes, keeps it in step with them, and empties it when off. */
+function useList(api: NotesApi, enabled: boolean, read: () => Promise<string[]>, set: (list: string[]) => void): void {
   useEffect(() => {
     if (!enabled) return;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const load = () =>
-      api.words().then(
-        (words) => void (!stopped && setKnownWords(words)),
-        (error) => console.error('Reading the words in your notes failed:', error),
+      read().then(
+        (list) => void (!stopped && set(list)),
+        (error) => console.error('Reading suggestions from your notes failed:', error),
       );
     void load();
     const unsubscribe = api.onEvent((event) => {
@@ -25,7 +25,13 @@ export function useWordSuggestions(api: NotesApi, enabled: boolean): void {
       stopped = true;
       clearTimeout(timer);
       unsubscribe();
-      setKnownWords([]);
+      set([]);
     };
   }, [enabled]);
+}
+
+/** Tags are always suggested. Words can be turned off. */
+export function useSuggestions(api: NotesApi, words: boolean): void {
+  useList(api, words, api.words, setKnownWords);
+  useList(api, true, api.tags, setKnownTags);
 }

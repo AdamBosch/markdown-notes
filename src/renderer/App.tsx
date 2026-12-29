@@ -3,17 +3,20 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type NoteLink, revealHeading } from '../editor/links';
 import { refreshPreview } from '../editor/preview';
 import { revealLine } from '../editor/reveal';
+import { CALENDAR_FOLDER, type Entry, entryChanges, type EntryFields, fileNameFor, readEntry } from '../shared/calendar';
+import { searchedText } from '../shared/tags';
 import type { AppState, Command, NotesApi, TreeNode } from '../shared/api';
+import { CalendarContext, type CalendarHost, CalendarPane } from './calendar/CalendarPane';
 import { Documents, errorMessage } from './documents';
 import { linkHostFor, LinkIndex, newNotePath } from './links';
 import { DocumentsContext, ImagePane, LinksContext, NotePane, VimKeysContext } from './panes';
 import { QuickOpen } from './QuickOpen';
 import { SearchPanel } from './SearchPanel';
 import { Sidebar, type TreeActions } from './Sidebar';
-import { useWordSuggestions } from './words';
-import { editors, focusEditor, folderOf, type Place, titleOf, withEditor, Workspace } from './workspace';
+import { useSuggestions } from './words';
+import { editors, focusEditor, folderOf, joinPath, type Place, titleOf, withEditor, Workspace } from './workspace';
 
-const components = { note: NotePane, image: ImagePane };
+const components = { note: NotePane, image: ImagePane, calendar: CalendarPane };
 const theme: DockviewTheme = { name: 'notes', className: 'dockview-theme-notes', dndOverlayMounting: 'absolute' };
 
 const MAX_RECENT = 50;
@@ -63,7 +66,7 @@ function Welcome({ api }: { api: NotesApi }) {
 }
 
 function Notes({ api, folder, layout, wordSuggestions }: { api: NotesApi; folder: string; layout: unknown; wordSuggestions: boolean }) {
-  useWordSuggestions(api, wordSuggestions);
+  useSuggestions(api, wordSuggestions);
   const documents = useMemo(() => new Documents(api), []);
   const workspace = useRef<Workspace | null>(null);
   const linkIndex = useRef(new LinkIndex([]));
@@ -125,8 +128,19 @@ function Notes({ api, folder, layout, wordSuggestions }: { api: NotesApi; folder
     if (!id || file.kind !== 'note') return;
     withEditor(id, (view) => {
       focusEditor(view);
-      if (line) revealLine(view, line, query.trim());
+      if (line) revealLine(view, line, searchedText(query));
     });
+  };
+
+  /** Moves or renames a file or folder, and everything that refers to it. */
+  const moveFile = async (from: string, to: string) => {
+    const before = LinkIndex.fromTree(await api.tree());
+    await documents.move(from, to);
+    workspace.current?.moved(from, to);
+    setActivePath(workspace.current?.activePath ?? null);
+    await refresh();
+    const failed = await documents.updateLinks(before, from, to);
+    if (failed.length) throw new Error(`Moved, but the links in these notes could not be updated: ${failed.map(titleOf).join(', ')}`);
   };
 
   const actions: TreeActions = {
@@ -150,15 +164,7 @@ function Notes({ api, folder, layout, wordSuggestions }: { api: NotesApi; folder
         setRenaming(path);
       }),
     move: (from, to) =>
-      void attempt(async () => {
-        const before = LinkIndex.fromTree(await api.tree());
-        await documents.move(from, to);
-        workspace.current?.moved(from, to);
-        setActivePath(workspace.current?.activePath ?? null);
-        await refresh();
-        const failed = await documents.updateLinks(before, from, to);
-        if (failed.length) throw new Error(`Moved, but the links in these notes could not be updated: ${failed.map(titleOf).join(', ')}`);
-      }),
+      void attempt(() => moveFile(from, to)),
     trash: (node) =>
       void attempt(async () => {
         if (node.children?.length && !confirm(`Move "${node.name}" and everything in it to the trash?`)) return;
@@ -167,6 +173,35 @@ function Notes({ api, folder, layout, wordSuggestions }: { api: NotesApi; folder
         await refresh();
       }),
   };
+
+  const createEntry = async (fields: EntryFields) => {
+    const path = await api.createNote(CALENDAR_FOLDER, fileNameFor(fields.title));
+    await documents.change(path, (text) => entryChanges(path, text, fields));
+    await refresh();
+  };
+  const updateEntry = async (entry: Entry, fields: Partial<EntryFields>) => {
+    let path = entry.path;
+    // The file is named after the title, unless it was given another name or that one is taken.
+    if (fields.title && fields.title !== entry.title && titleOf(entry.path) === fileNameFor(entry.title)) {
+      const wanted = joinPath(folderOf(entry.path), `${fileNameFor(fields.title)}.md`);
+      const taken = LinkIndex.fromTree(await api.tree()).paths.some((other) => other.toLowerCase() === wanted.toLowerCase());
+      if (!taken) path = wanted;
+    }
+    // The note may be newer than what the calendar shows, so start from what it says now.
+    await documents.change(entry.path, (text) => entryChanges(path, text, { ...(readEntry(entry.path, text) ?? entry), ...fields }));
+    if (path !== entry.path) await moveFile(entry.path, path);
+  };
+  const calendarHost = useMemo(
+    (): CalendarHost => ({
+      api,
+      create: createEntry,
+      update: updateEntry,
+      trash: (path) => actions.trash({ path, name: titleOf(path), kind: 'note' }),
+      open: (path) => goTo({ path, kind: 'note' }, 'tab'),
+      failed: (problem) => setError(errorMessage(problem)),
+    }),
+    [],
+  );
 
   /** Opens what a link in the note `from` leads to. A note that does not exist yet is created. */
   const openLink = async (link: NoteLink, from: string, beside: boolean) => {
@@ -192,6 +227,10 @@ function Notes({ api, folder, layout, wordSuggestions }: { api: NotesApi; folder
         index: () => linkIndex.current,
         open: (link, from, beside) =>
           void attempt(() => (link.style === 'web' ? api.openExternal(link.url) : openLink(link, from, beside))),
+        openTag: (tag) => {
+          setQuery(`tag:#${tag}`);
+          showSearch();
+        },
         saveImage: async (name, bytes) => {
           const path = await api.saveImage(name, bytes);
           await refresh();
@@ -208,6 +247,7 @@ function Notes({ api, folder, layout, wordSuggestions }: { api: NotesApi; folder
     'new-folder': () => actions.createFolder(folderOf(workspace.current?.activePath ?? '')),
     'quick-open': () => setQuickOpen(true),
     search: showSearch,
+    calendar: () => workspace.current?.openCalendar(),
     'close-tab': () => workspace.current?.closeActive(),
     'open-left': () => workspace.current?.openBeside('left'),
     'open-right': () => workspace.current?.openBeside('right'),
@@ -259,6 +299,7 @@ function Notes({ api, folder, layout, wordSuggestions }: { api: NotesApi; folder
               if (!path) focusCurrent();
             }}
             search={showSearch}
+            calendar={() => workspace.current?.openCalendar()}
             actions={actions}
           />
         )}
@@ -278,18 +319,20 @@ function Notes({ api, folder, layout, wordSuggestions }: { api: NotesApi; folder
         )}
         <main className="workspace">
           <LinksContext value={linksOf}>
-            <DockviewReact
-              theme={theme}
-              components={components}
-              defaultRenderer="always"
-              disableFloatingGroups
-              watermarkComponent={Empty}
-              onReady={({ api: dock }) => {
-                workspace.current = new Workspace(dock);
-                dock.onDidActivePanelChange(() => setActivePath(workspace.current!.activePath));
-                workspace.current.restore(layout);
-              }}
-            />
+            <CalendarContext value={calendarHost}>
+              <DockviewReact
+                theme={theme}
+                components={components}
+                defaultRenderer="always"
+                disableFloatingGroups
+                watermarkComponent={Empty}
+                onReady={({ api: dock }) => {
+                  workspace.current = new Workspace(dock);
+                  dock.onDidActivePanelChange(() => setActivePath(workspace.current!.activePath));
+                  workspace.current.restore(layout);
+                }}
+              />
+            </CalendarContext>
           </LinksContext>
         </main>
         {quickOpen && (

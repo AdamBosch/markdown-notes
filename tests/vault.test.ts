@@ -118,3 +118,15 @@ describe('search and words', () => {
     expect(await vault.words()).toEqual(['Schrödinger', 'equation']);
   });
 });
+
+it('collects tags, finds them by name, and lists the calendar', async () => {
+  await vault.createFolder('', 'Calendar');
+  await fs.writeFile(path.join(root, 'Calendar/A.md'), '\uFEFF---\r\ndate: 2026-12-29\r\ntags: [Work]\r\n---\r\n');
+  await fs.writeFile(path.join(root, 'Physics/Waves.md'), 'at #work/lab\nthe #workshop\n#work');
+  expect(await vault.tags()).toEqual(['Work', 'work/lab', 'workshop']);
+  expect(await vault.search('tag:#work')).toEqual([
+    { path: 'Calendar/A.md', lines: [{ line: 3, text: 'tags: [Work]' }] },
+    { path: 'Physics/Waves.md', lines: [{ line: 1, text: 'at #work/lab' }, { line: 3, text: '#work' }] },
+  ]);
+  expect(await vault.calendarNotes()).toEqual([{ path: 'Calendar/A.md', text: '---\ndate: 2026-12-29\ntags: [Work]\n---\n' }]);
+});
