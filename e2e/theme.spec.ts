@@ -162,6 +162,12 @@ test('every part of the app is readable in the dark', async () => {
   await page.screenshot({ path: '/tmp/dark-find.png' });
   await page.keyboard.press('Escape');
 
+  await expectDark(page.locator('.menu-bar .top > button'));
+  await page.getByRole('menuitem', { name: 'View' }).click();
+  for (const part of ['.menu-bar .menu button', '.menu-bar kbd', '.menu-bar .group-label']) await expectDark(page.locator(part));
+  await page.screenshot({ path: '/tmp/dark-menu.png' });
+  await page.keyboard.press('Escape');
+
   await page.locator('.sidebar .row', { hasText: 'Home' }).click({ button: 'right' });
   await expectDark(page.locator('.menu button'));
   await page.keyboard.press('Escape');

@@ -31,7 +31,8 @@ body { overflow: hidden; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
-.app { display: flex; height: 100%; }
+#root { display: flex; flex-direction: column; }
+.app { display: flex; flex: 1; min-height: 0; }
 .workspace { flex: 1; min-width: 0; height: 100%; }
 
 /* Sidebar */
@@ -54,6 +55,20 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .menu { position: fixed; z-index: 1000; min-width: 170px; padding: 4px; background: var(--page); border: 1px solid var(--line); border-radius: 7px; box-shadow: 0 6px 24px rgb(0 0 0 / 0.2); }
 .menu button { display: block; width: 100%; padding: 5px 10px; border-radius: 4px; text-align: left; }
 .menu button:hover, .menu button:focus { background: var(--hover); outline: none; }
+
+/* Menu bar */
+.menu-bar { display: flex; flex: none; height: 28px; padding: 0 4px; background: var(--chrome); border-bottom: 1px solid var(--line); user-select: none; }
+.menu-bar .top { position: relative; }
+.menu-bar .top > button { height: 100%; padding: 0 9px; border-radius: 5px; }
+.menu-bar .top > button:hover, .menu-bar .top > button[aria-expanded='true'] { background: var(--hover); }
+.menu-bar .menu { position: absolute; top: 100%; left: 0; min-width: 260px; max-height: calc(100vh - 36px); overflow-y: auto; outline: none; }
+.menu-bar .menu button { display: flex; align-items: center; padding: 4px 10px 4px 6px; white-space: nowrap; }
+.menu-bar .menu button:hover:not(:focus) { background: none; }
+.menu-bar .check { width: 20px; flex: none; }
+.menu-bar .label { flex: 1; }
+.menu-bar kbd { margin-left: 28px; font: inherit; font-size: 12px; color: var(--muted); }
+.menu-bar hr { margin: 4px 6px; border: 0; border-top: 1px solid var(--line); }
+.menu-bar .group-label { padding: 4px 10px 2px 26px; font-size: 12px; color: var(--muted); }
 
 /* Search and quick open */
 .search header input { flex: 1; min-width: 0; height: 26px; padding: 0 8px; font: inherit; color: inherit; background: var(--page); border: 1px solid var(--line); border-radius: 5px; }
