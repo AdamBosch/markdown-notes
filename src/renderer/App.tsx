@@ -9,6 +9,7 @@ import type { AppState, Command, NotesApi, TreeNode } from '../shared/api';
 import { CalendarContext, type CalendarHost, CalendarPane } from './calendar/CalendarPane';
 import { Documents, errorMessage } from './documents';
 import { linkHostFor, LinkIndex, newNotePath } from './links';
+import { MenuBar } from './MenuBar';
 import { DocumentsContext, ImagePane, LinksContext, NotePane, VimKeysContext } from './panes';
 import { QuickOpen } from './QuickOpen';
 import { SearchPanel } from './SearchPanel';
@@ -42,12 +43,18 @@ export function App({ api }: { api: NotesApi }) {
   }, []);
 
   if (!state) return null;
-  if (!state.folder) return <Welcome api={api} />;
-  // The key starts everything afresh when another folder is chosen.
   return (
-    <VimKeysContext value={state.vimKeys}>
-      <Notes key={state.folder} api={api} folder={state.folder} layout={state.layout} wordSuggestions={state.wordSuggestions} />
-    </VimKeysContext>
+    <>
+      <MenuBar api={api} />
+      {state.folder ? (
+        <VimKeysContext value={state.vimKeys}>
+          {/* The key starts everything afresh when another folder is chosen. */}
+          <Notes key={state.folder} api={api} folder={state.folder} layout={state.layout} wordSuggestions={state.wordSuggestions} />
+        </VimKeysContext>
+      ) : (
+        <Welcome api={api} />
+      )}
+    </>
   );
 }
 

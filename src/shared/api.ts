@@ -32,6 +32,19 @@ export interface AppState {
   vimKeys: boolean;
 }
 
+/** One line of the menu bar, or one of its menus. */
+export interface MenuEntry {
+  id: string;
+  label: string;
+  type: 'normal' | 'separator' | 'submenu' | 'checkbox' | 'radio' | 'header' | 'palette';
+  checked: boolean;
+  /** As shown to the person, such as Ctrl+N. */
+  shortcut: string;
+  /** Opens a menu together with Alt. */
+  mnemonic: string;
+  submenu?: MenuEntry[];
+}
+
 export type Command =
   | 'new-note'
   | 'new-folder'
@@ -77,6 +90,9 @@ export interface NotesApi {
   saveImage(name: string, bytes: Uint8Array): Promise<string>;
   openPdf(path: string): Promise<void>;
   openExternal(url: string): Promise<void>;
+  /** What the menu bar holds. Empty where the system shows it, as on a Mac. */
+  menu(): Promise<MenuEntry[]>;
+  runMenuItem(id: string): Promise<void>;
   /** Answers a `closing` event with the names of notes that could not be saved. */
   readyToClose(unsaved: string[]): Promise<void>;
   onEvent(listener: (event: AppEvent) => void): () => void;
