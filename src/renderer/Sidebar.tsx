@@ -1,13 +1,16 @@
-import { type DragEvent, type KeyboardEvent, type MouseEvent, useEffect, useRef, useState } from 'react';
+import { type DragEvent, type MouseEvent, useEffect, useRef, useState } from 'react';
 import type { TreeNode } from '../shared/api';
+import type { FileMove } from './documents';
+import { DragLabel, noDragImage } from './DragLabel';
 import { folderOf, isWithin, joinPath, type Place } from './workspace';
 
 export interface TreeActions {
   open(node: TreeNode, place?: Place): void;
   createNote(folder: string): void;
   createFolder(folder: string): void;
-  move(from: string, to: string): void;
-  trash(node: TreeNode): void;
+  move(moves: FileMove[]): void;
+  /** None of them may be inside another. */
+  trash(nodes: TreeNode[]): void;
 }
 
 interface Props {
@@ -23,7 +26,16 @@ interface Props {
 }
 
 const OPEN_FOLDERS = 'open-folders';
-const DRAG_TYPE = 'application/x-note-path';
+const DRAG_TYPE = 'application/x-note-paths';
+
+/** Leaves out what is inside a folder that is also in the list, as it goes along with the folder. */
+const outermost = (nodes: TreeNode[]) =>
+  nodes.filter((node) => !nodes.some((other) => other !== node && isWithin(node.path, other.path)));
+
+const movesTo = (folder: string, nodes: TreeNode[]): FileMove[] =>
+  nodes
+    .filter(({ path }) => folderOf(path) !== folder && !isWithin(folder, path))
+    .map(({ path, name }) => ({ from: path, to: joinPath(folder, name) }));
 
 function loadOpenFolders(): Set<string> {
   try {
@@ -37,6 +49,17 @@ export function Sidebar({ title, tree, activePath, renaming, setRenaming, search
   const [openFolders, setOpenFolders] = useState(loadOpenFolders);
   const [menu, setMenu] = useState<{ node: TreeNode | null; x: number; y: number } | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const [selection, setSelection] = useState<ReadonlySet<string>>(new Set());
+  /** The row clicked last, where a Shift+click starts from. */
+  const [anchor, setAnchor] = useState<string | null>(null);
+  const [dragged, setDragged] = useState<TreeNode[]>([]);
+
+  const withOpenFolders = (nodes: TreeNode[]): TreeNode[] =>
+    nodes.flatMap((node) => [node, ...(openFolders.has(node.path) ? withOpenFolders(node.children ?? []) : [])]);
+  const visible = withOpenFolders(tree);
+  // Only what can be seen counts, so nothing in a closed folder is moved by surprise.
+  const selected = visible.filter((node) => selection.has(node.path));
+  const clearSelection = () => setSelection(new Set());
 
   const setFolder = (path: string, open: boolean) =>
     setOpenFolders((current) => {
@@ -52,48 +75,93 @@ export function Sidebar({ title, tree, activePath, renaming, setRenaming, search
     for (let folder = folderOf(renaming ?? ''); folder; folder = folderOf(folder)) setFolder(folder, true);
   }, [renaming]);
 
-  const activate = (node: TreeNode, event: MouseEvent | KeyboardEvent) => {
+  const click = (node: TreeNode, event: MouseEvent) => {
+    // Enter and Space arrive as clicks too, with no click count. They open.
+    const byMouse = event.detail > 0;
+    const add = event.ctrlKey || event.metaKey;
+    if (byMouse && event.shiftKey) {
+      const place = (path: string | null) => visible.findIndex((other) => other.path === path);
+      const end = place(node.path);
+      const start = [place(anchor), place(activePath), end].find((index) => index >= 0)!;
+      const range = visible.slice(Math.min(start, end), Math.max(start, end) + 1).map((other) => other.path);
+      setSelection(new Set([...(add ? selected.map((other) => other.path) : []), ...range]));
+      setAnchor(visible[start].path);
+      return;
+    }
+    setAnchor(node.path);
+    if (byMouse && add) {
+      const next = new Set(selected.map((other) => other.path));
+      // The note that was just clicked open looks selected, so the selection starts with it.
+      if (!next.size && anchor && anchor === activePath && anchor !== node.path) next.add(anchor);
+      if (!next.delete(node.path)) next.add(node.path);
+      setSelection(next);
+      return;
+    }
+    clearSelection();
     if (node.kind === 'folder') setFolder(node.path, !openFolders.has(node.path));
-    else actions.open(node, event.ctrlKey || event.metaKey ? 'right' : 'tab');
+    else actions.open(node, add ? 'right' : 'tab');
   };
 
   const openMenu = (event: MouseEvent, node: TreeNode | null) => {
     event.preventDefault();
     event.stopPropagation();
+    if (!node || !selected.includes(node)) clearSelection();
     setMenu({ node, x: event.clientX, y: event.clientY });
+  };
+
+  const startDrag = (event: DragEvent, node: TreeNode) => {
+    const nodes = selected.includes(node) ? outermost(selected) : [node];
+    if (!selected.includes(node)) clearSelection();
+    event.dataTransfer.setData(DRAG_TYPE, JSON.stringify(nodes.map(({ path }) => path)));
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setDragImage(noDragImage, 0, 0);
+    setDragged(nodes);
+  };
+  const endDrag = () => {
+    setDragged([]);
+    setDropTarget(null);
   };
 
   const dropOn = (folder: string) => ({
     onDragOver(event: DragEvent) {
       if (!event.dataTransfer.types.includes(DRAG_TYPE)) return;
-      event.preventDefault();
       event.stopPropagation();
-      setDropTarget(folder);
+      const possible = movesTo(folder, dragged).length > 0;
+      if (possible) event.preventDefault();
+      setDropTarget(possible ? folder : null);
     },
     onDrop(event: DragEvent) {
-      const from = event.dataTransfer.getData(DRAG_TYPE);
-      if (!from) return;
+      if (!event.dataTransfer.types.includes(DRAG_TYPE)) return;
       event.preventDefault();
       event.stopPropagation();
-      setDropTarget(null);
-      if (folderOf(from) === folder || isWithin(folder, from)) return;
-      actions.move(from, joinPath(folder, from.slice(from.lastIndexOf('/') + 1)));
+      const moves = movesTo(folder, dragged);
+      endDrag();
+      clearSelection();
+      if (moves.length) actions.move(moves);
     },
   });
 
   const rows = (nodes: TreeNode[], depth: number) =>
     nodes.map((node) => {
       const isOpen = node.kind === 'folder' && openFolders.has(node.path);
-      const className = ['row', node.kind, node.path === activePath && 'current', dropTarget === node.path && 'drop'];
+      const isSelected = selected.includes(node);
+      const className = [
+        'row',
+        node.kind,
+        node.path === activePath && 'current',
+        isSelected && 'selected',
+        dragged.includes(node) && 'dragged',
+        dropTarget === node.path && 'drop',
+      ];
       return (
-        <li key={node.path} role="treeitem" aria-expanded={node.kind === 'folder' ? isOpen : undefined}>
+        <li key={node.path} role="treeitem" aria-selected={isSelected} aria-expanded={node.kind === 'folder' ? isOpen : undefined}>
           {renaming === node.path ? (
             <NameInput
               node={node}
               depth={depth}
               done={(name) => {
                 setRenaming(null);
-                if (name) actions.move(node.path, joinPath(folderOf(node.path), name));
+                if (name) actions.move([{ from: node.path, to: joinPath(folderOf(node.path), name) }]);
               }}
             />
           ) : (
@@ -102,14 +170,15 @@ export function Sidebar({ title, tree, activePath, renaming, setRenaming, search
               style={{ paddingLeft: 10 + depth * 16 }}
               title={node.name}
               draggable
-              onDragStart={(event) => event.dataTransfer.setData(DRAG_TYPE, node.path)}
-              onDragEnd={() => setDropTarget(null)}
+              onDragStart={(event) => startDrag(event, node)}
+              onDragEnd={endDrag}
               {...dropOn(node.kind === 'folder' ? node.path : folderOf(node.path))}
-              onClick={(event) => activate(node, event)}
+              onClick={(event) => click(node, event)}
               onContextMenu={(event) => openMenu(event, node)}
               onKeyDown={(event) => {
                 if (event.key === 'F2') setRenaming(node.path);
-                if (event.key === 'Delete') actions.trash(node);
+                if (event.key === 'Delete') actions.trash(selected.length ? outermost(selected) : [node]);
+                if (event.key === 'Escape') clearSelection();
               }}
             >
               <span className="chevron">{node.kind === 'folder' ? (isOpen ? '▾' : '▸') : ''}</span>
@@ -142,12 +211,31 @@ export function Sidebar({ title, tree, activePath, renaming, setRenaming, search
           ＋
         </button>
       </header>
-      <ul role="tree" className={dropTarget === '' ? 'tree drop' : 'tree'} {...dropOn('')}>
+      <ul
+        role="tree"
+        aria-multiselectable
+        className={['tree', dropTarget === '' && 'drop', selected.length > 0 && 'selecting'].filter(Boolean).join(' ')}
+        onClick={(event) => event.target === event.currentTarget && clearSelection()}
+        {...dropOn('')}
+      >
         {rows(tree, 0)}
         {tree.length === 0 && <li className="empty">No notes yet. Press Ctrl+N to write one.</li>}
       </ul>
+      {dragged.length > 0 && (
+        <DragLabel
+          names={dragged.map((node) => node.name.replace(/\.md$/i, ''))}
+          target={dropTarget === null ? null : dropTarget.slice(dropTarget.lastIndexOf('/') + 1) || title}
+          leftTree={() => setDropTarget(null)}
+        />
+      )}
       {menu && (
-        <ContextMenu {...menu} close={() => setMenu(null)} actions={actions} rename={(path) => setRenaming(path)} />
+        <ContextMenu
+          {...menu}
+          selected={outermost(selected)}
+          close={() => setMenu(null)}
+          actions={actions}
+          rename={(path) => setRenaming(path)}
+        />
       )}
     </nav>
   );
@@ -192,6 +280,7 @@ function NameInput({ node, depth, done }: { node: TreeNode; depth: number; done(
 
 interface MenuProps {
   node: TreeNode | null;
+  selected: TreeNode[];
   x: number;
   y: number;
   close(): void;
@@ -199,7 +288,7 @@ interface MenuProps {
   rename(path: string): void;
 }
 
-function ContextMenu({ node, x, y, close, actions, rename }: MenuProps) {
+function ContextMenu({ node, selected, x, y, close, actions, rename }: MenuProps) {
   const menu = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const box = menu.current!.getBoundingClientRect();
@@ -217,15 +306,19 @@ function ContextMenu({ node, x, y, close, actions, rename }: MenuProps) {
 
   const folder = !node ? '' : node.kind === 'folder' ? node.path : folderOf(node.path);
   const items: [label: string, action: () => void][] = [];
-  if (node && node.kind !== 'folder') {
+  const several = selected.length > 1;
+  if (!several && node && node.kind !== 'folder') {
     items.push(['Open', () => actions.open(node)]);
     if (node.kind !== 'pdf') {
       items.push(['Open to the right', () => actions.open(node, 'right')]);
       items.push(['Open to the left', () => actions.open(node, 'left')]);
     }
   }
-  items.push(['New note', () => actions.createNote(folder)], ['New folder', () => actions.createFolder(folder)]);
-  if (node) items.push(['Rename', () => rename(node.path)], ['Move to trash', () => actions.trash(node)]);
+  if (several) items.push([`Move ${selected.length} items to trash`, () => actions.trash(selected)]);
+  else {
+    items.push(['New note', () => actions.createNote(folder)], ['New folder', () => actions.createFolder(folder)]);
+    if (node) items.push(['Rename', () => rename(node.path)], ['Move to trash', () => actions.trash([node])]);
+  }
 
   return (
     <div

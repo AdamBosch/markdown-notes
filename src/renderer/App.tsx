@@ -7,7 +7,7 @@ import { CALENDAR_FOLDER, type Entry, entryChanges, type EntryFields, fileNameFo
 import { searchedText } from '../shared/tags';
 import type { AppState, Command, NotesApi, TreeNode } from '../shared/api';
 import { CalendarContext, type CalendarHost, CalendarPane } from './calendar/CalendarPane';
-import { Documents, errorMessage } from './documents';
+import { Documents, errorMessage, type FileMove } from './documents';
 import { linkHostFor, LinkIndex, newNotePath } from './links';
 import { MenuBar } from './MenuBar';
 import { DocumentsContext, ImagePane, LinksContext, NotePane, VimKeysContext } from './panes';
@@ -139,15 +139,27 @@ function Notes({ api, folder, layout, wordSuggestions }: { api: NotesApi; folder
     });
   };
 
-  /** Moves or renames a file or folder, and everything that refers to it. */
-  const moveFile = async (from: string, to: string) => {
+  /** Moves or renames files and folders, and everything that refers to them. One that cannot move does not stop the others. */
+  const moveFiles = async (moves: FileMove[]) => {
     const before = LinkIndex.fromTree(await api.tree());
-    await documents.move(from, to);
-    workspace.current?.moved(from, to);
-    setActivePath(workspace.current?.activePath ?? null);
-    await refresh();
-    const failed = await documents.updateLinks(before, from, to);
-    if (failed.length) throw new Error(`Moved, but the links in these notes could not be updated: ${failed.map(titleOf).join(', ')}`);
+    const done: FileMove[] = [];
+    const problems: string[] = [];
+    for (const move of moves) {
+      try {
+        await documents.move(move.from, move.to);
+        workspace.current?.moved(move.from, move.to);
+        done.push(move);
+      } catch (problem) {
+        problems.push(errorMessage(problem));
+      }
+    }
+    if (done.length) {
+      setActivePath(workspace.current?.activePath ?? null);
+      await refresh();
+      const failed = await documents.updateLinks(before, done);
+      if (failed.length) problems.push(`Moved, but the links in these notes could not be updated: ${failed.map(titleOf).join(', ')}`);
+    }
+    if (problems.length) throw new Error(problems.join(' '));
   };
 
   const actions: TreeActions = {
@@ -170,14 +182,21 @@ function Notes({ api, folder, layout, wordSuggestions }: { api: NotesApi; folder
         showFiles();
         setRenaming(path);
       }),
-    move: (from, to) =>
-      void attempt(() => moveFile(from, to)),
-    trash: (node) =>
+    move: (moves) => void attempt(() => moveFiles(moves)),
+    trash: (nodes) =>
       void attempt(async () => {
-        if (node.children?.length && !confirm(`Move "${node.name}" and everything in it to the trash?`)) return;
-        await documents.trash(node.path);
-        workspace.current?.closeUnder(node.path);
-        await refresh();
+        const [first] = nodes;
+        if (nodes.length > 1) {
+          if (!confirm(`Move these ${nodes.length} items to the trash?\n\n${nodes.map((node) => node.name).join('\n')}`)) return;
+        } else if (first.children?.length && !confirm(`Move "${first.name}" and everything in it to the trash?`)) return;
+        try {
+          for (const { path } of nodes) {
+            await documents.trash(path);
+            workspace.current?.closeUnder(path);
+          }
+        } finally {
+          await refresh();
+        }
       }),
   };
 
@@ -196,14 +215,14 @@ function Notes({ api, folder, layout, wordSuggestions }: { api: NotesApi; folder
     }
     // The note may be newer than what the calendar shows, so start from what it says now.
     await documents.change(entry.path, (text) => entryChanges(path, text, { ...(readEntry(entry.path, text) ?? entry), ...fields }));
-    if (path !== entry.path) await moveFile(entry.path, path);
+    if (path !== entry.path) await moveFiles([{ from: entry.path, to: path }]);
   };
   const calendarHost = useMemo(
     (): CalendarHost => ({
       api,
       create: createEntry,
       update: updateEntry,
-      trash: (path) => actions.trash({ path, name: titleOf(path), kind: 'note' }),
+      trash: (path) => actions.trash([{ path, name: titleOf(path), kind: 'note' }]),
       open: (path) => goTo({ path, kind: 'note' }, 'tab'),
       failed: (problem) => setError(errorMessage(problem)),
     }),
