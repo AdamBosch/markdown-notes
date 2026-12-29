@@ -202,6 +202,11 @@ export class NoteDocument {
 
 const within = (path: string, parent: string) => path === parent || path.startsWith(parent + '/');
 
+export interface FileMove {
+  from: string;
+  to: string;
+}
+
 /** All open notes. */
 export class Documents {
   private entries = new Map<string, { doc: NoteDocument; loaded: Promise<void>; users: number }>();
@@ -259,12 +264,18 @@ export class Documents {
   }
 
   /**
-   * Call after a move. Changes the links in every note that would no longer lead to the same
-   * file, and returns the notes where that failed.
+   * Call after moving files. Changes the links in every note that would no longer lead to the
+   * same file, and returns the notes where that failed. No move may be inside another.
    */
-  async updateLinks(before: LinkIndex, from: string, to: string): Promise<string[]> {
-    const moved = (path: string) => (within(path, from) ? to + path.slice(from.length) : path);
-    const original = (path: string) => (within(path, to) ? from + path.slice(to.length) : path);
+  async updateLinks(before: LinkIndex, moves: FileMove[]): Promise<string[]> {
+    const moved = (path: string) => {
+      const move = moves.find(({ from }) => within(path, from));
+      return move ? move.to + path.slice(move.from.length) : path;
+    };
+    const original = (path: string) => {
+      const move = moves.find(({ to }) => within(path, to));
+      return move ? move.from + path.slice(move.to.length) : path;
+    };
     const after = before.map(moved);
     const changesIn = (path: string, text: string) => linkChanges(text, { before, after, moved, oldPath: original(path), newPath: path });
 

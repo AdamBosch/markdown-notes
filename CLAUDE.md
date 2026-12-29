@@ -31,6 +31,7 @@
 | `src/renderer/documents.ts` | Open notes: saving, conflicts, one note in several panes |
 | `src/renderer/workspace.ts` | Opening, finding and closing tabs. Saving and restoring the panes |
 | `src/renderer/SearchPanel.tsx`, `QuickOpen.tsx` | Searching text, and opening a note by name. `match.ts` ranks names |
+| `src/renderer/Sidebar.tsx`, `DragLabel.tsx` | The file list: selecting, dragging and renaming. The label that follows the pointer while dragging |
 | `src/renderer/calendar/` | The calendar tab. `CalendarHost` is how it changes notes. `layout.ts` places overlapping entries |
 | `src/renderer/MenuBar.tsx` | Draws the menu that `buildMenu` in `main.ts` defines, except on a Mac |
 | `src/renderer/styles.css` | Every colour, as a variable with a light and a dark value |

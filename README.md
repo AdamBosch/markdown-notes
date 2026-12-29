@@ -45,6 +45,7 @@ On first start it asks for your notes folder. Until the app has had some use, pi
 - Notes are plain `.md` files in a normal folder tree
 - LaTeX renders while you type: `$...$` inline, `$$...$$` block
 - `[[links]]`, pictures and tables show formatted, and links follow a note when you rename it
+- Drag files and folders in the list to move them. `Ctrl+click` or `Shift+click` selects several first, and links to them keep working
 - Suggestions while you type: LaTeX commands in equations, note names after `[[`, and words from your notes. `Tab` takes the first one. View > Suggest words turns the words off
 - Calendar: `Ctrl+Shift+A` shows a month or week. Click a day or hour to add an event or task, and drag it to move it. Each one is a note in the `Calendar` folder, with its date, times, location and tags at the top
 - `#tags` work in notes and on the calendar. Click one to find everything with it, or search for `tag:#work`, which also finds `#work/meeting`
