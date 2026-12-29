@@ -170,6 +170,7 @@ export function linkChanges(text: string, move: Move): { from: number; to: numbe
 interface LinkActions {
   index(): LinkIndex;
   open(link: Link, from: string, beside: boolean): void;
+  openTag(tag: string): void;
   /** Returns the path it was saved at, which the index must know by then. */
   saveImage(name: string, bytes: Uint8Array): Promise<string>;
   failed(error: unknown): void;
@@ -200,6 +201,7 @@ export const linkHostFor =
         return target ? [{ target, name: nameOf(path).replace(/\.md$/i, ''), folder: folderOf(path), image }] : [];
       }),
     open: (link, beside) => actions.open(link, doc.path, beside),
+    openTag: actions.openTag,
     async saveImage(file) {
       const path = await actions.saveImage(imageName(file), new Uint8Array(await file.arrayBuffer()));
       return `![[${actions.index().wikiTarget(path, doc.path) ?? path}]]`;

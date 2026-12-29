@@ -7,6 +7,7 @@ import { drawSelection, dropCursor, EditorView, keymap } from '@codemirror/view'
 import { tags as t } from '@lezer/highlight';
 import { autocomplete } from './autocomplete';
 import { basicPreview } from './basicPreview';
+import { hashtags } from './hashtags';
 import { images } from './images';
 import { links } from './links';
 import { noteLanguage } from './markdown';
@@ -64,6 +65,7 @@ export const noteExtensions: Extension = [
   livePreview,
   basicPreview,
   links,
+  hashtags,
   images,
   tables,
   mathPreview,

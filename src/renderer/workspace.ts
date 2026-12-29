@@ -92,10 +92,25 @@ export class Workspace {
     }).id;
   }
 
-  /** Shows the current note or picture a second time, in a new pane beside this one. */
+  /** Shows the calendar. It has no file, so its path is empty. */
+  openCalendar(place: Place = 'tab'): void {
+    const open = this.dock.panels.find((panel) => panel.view.contentComponent === 'calendar');
+    if (open && place === 'tab') return open.api.setActive();
+    const group = this.dock.activeGroup;
+    this.dock.addPanel<PaneParams>({
+      id: crypto.randomUUID(),
+      component: 'calendar',
+      title: 'Calendar',
+      params: { path: '' },
+      position: group && { referenceGroup: group, direction: place === 'tab' ? 'within' : place },
+    });
+  }
+
+  /** Shows what is in the current tab a second time, in a new pane beside this one. */
   openBeside(place: 'left' | 'right'): void {
     const panel = this.dock.activePanel;
     if (!panel) return;
+    if (panel.view.contentComponent === 'calendar') return this.openCalendar(place);
     this.open({ path: pathOf(panel), kind: panel.view.contentComponent === 'image' ? 'image' : 'note' }, place);
   }
 
@@ -158,6 +173,6 @@ export class Workspace {
       }
     };
     add(tree);
-    for (const panel of panels) if (!paths.has(pathOf(panel))) panel.api.close();
+    for (const panel of panels) if (pathOf(panel) && !paths.has(pathOf(panel))) panel.api.close();
   }
 }

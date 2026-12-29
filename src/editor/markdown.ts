@@ -2,6 +2,7 @@ import { tags as t } from '@lezer/highlight';
 import { GFM, type InlineContext, type Line, type LeafBlock, type BlockContext, type MarkdownConfig } from '@lezer/markdown';
 import { commonmarkLanguage, markdown } from '@codemirror/lang-markdown';
 import { languages } from '@codemirror/language-data';
+import { tagAtStart } from '../shared/tags';
 
 /*
  * Delimiters are defined here and nowhere else:
@@ -151,6 +152,22 @@ export function parseWikiLink(source: string): { target: string; heading: string
   return { target: target.trim(), heading: heading.join('#').trim(), label: bar < 0 ? link : inner.slice(bar + 1).trim() };
 }
 
+/** #tag, after a space or at the start of a line. */
+export const hashtagSyntax: MarkdownConfig = {
+  defineNodes: [{ name: 'Hashtag', style: t.link }],
+  parseInline: [
+    {
+      name: 'Hashtag',
+      before: 'Emphasis',
+      parse(cx, next, pos) {
+        if (next !== 35 || (pos > cx.offset && !isSpace(cx.char(pos - 1)))) return -1;
+        const name = tagAtStart(cx.slice(pos, Math.min(cx.end, pos + 200)));
+        return name ? cx.addElement(cx.elt('Hashtag', pos, pos + 1 + name.length)) : -1;
+      },
+    },
+  ],
+};
+
 /** The block of settings other apps put between --- lines at the top of a note. */
 export const frontmatterSyntax: MarkdownConfig = {
   defineNodes: [{ name: 'Frontmatter', block: true, style: t.meta }],
@@ -174,7 +191,7 @@ export const frontmatterSyntax: MarkdownConfig = {
   ],
 };
 
-export const markdownExtensions = [GFM, mathSyntax, wikiLinkSyntax, frontmatterSyntax];
+export const markdownExtensions = [GFM, mathSyntax, wikiLinkSyntax, hashtagSyntax, frontmatterSyntax];
 
 export const noteLanguage = () =>
   markdown({

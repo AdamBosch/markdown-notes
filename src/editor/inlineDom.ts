@@ -1,5 +1,6 @@
 import type { EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
+import { tagAttributes } from './hashtags';
 import { pictureElement, readPicture } from './images';
 import { renderLatex } from './latex';
 import { linkAttributes, linkHost, linkParts } from './links';
@@ -49,6 +50,12 @@ function renderNode(parent: HTMLElement, node: SyntaxNode, state: EditorState, r
   }
   if (node.name === 'Escape') return parent.append(text.slice(1));
   if (node.name === 'HTMLTag' && /^<br\s*\/?>$/i.test(text)) return parent.append(document.createElement('br'));
+  if (node.name === 'Hashtag') {
+    const element = add('');
+    for (const [name, value] of Object.entries(tagAttributes(text))) element.setAttribute(name, value);
+    element.textContent = text;
+    return;
+  }
   const picture = readPicture(node, state);
   if (picture) return parent.append(pictureElement(picture, resized));
   const link = linkParts(node, state);

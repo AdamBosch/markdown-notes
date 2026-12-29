@@ -20,6 +20,8 @@ export interface LinkHost {
   /** Where to load a picture from, or null if it is not there. */
   imageUrl(link: NoteLink): string | null;
   open(link: Link, beside: boolean): void;
+  /** Shows everything with this tag. */
+  openTag(tag: string): void;
   /** Everything a [[link]] can lead to. `target` is what to write between the brackets. */
   targets(): { target: string; name: string; folder: string; image: boolean }[];
   /** Stores a pasted or dropped picture and returns the text that shows it. */
@@ -133,7 +135,7 @@ const clicks = EditorView.domEventHandlers({
     return false;
   },
   click(event, view) {
-    const element = (event.target as Element).closest?.<HTMLElement>('[data-link]');
+    const element = (event.target as Element).closest?.<HTMLElement>('[data-link], [data-tag]');
     const start = pressedAt;
     pressedAt = null;
     if (!element || !start || event.shiftKey || event.altKey) return false;
@@ -145,16 +147,23 @@ const clicks = EditorView.domEventHandlers({
     event.preventDefault();
     // Put the cursor back where it was, so the link is not left open for editing.
     if (start.selection.ranges.every((range) => range.to <= view.state.doc.length)) view.dispatch({ selection: start.selection });
-    view.state.facet(linkHost)?.open(parseLink(element.dataset.link!), beside);
+    const host = view.state.facet(linkHost);
+    const { link, tag } = element.dataset;
+    if (tag) host?.openTag(tag);
+    else host?.open(parseLink(link!), beside);
     return true;
   },
 });
 
-/** Opens the link the cursor is in. */
+/** Opens the link or tag the cursor is in. */
 const openAtCursor: StateCommand = ({ state }) => {
   for (const side of [-1, 1] as const) {
     let node: SyntaxNode | null = syntaxTree(state).resolveInner(state.selection.main.head, side);
     for (; node; node = node.parent) {
+      if (node.name === 'Hashtag') {
+        state.facet(linkHost)?.openTag(state.sliceDoc(node.from + 1, node.to));
+        return true;
+      }
       const source = node.name === 'Image' ? node.getChild('URL') : null;
       const link = source ? state.sliceDoc(source.from, source.to) : linkParts(node, state)?.source;
       if (!link) continue;

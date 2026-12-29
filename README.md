@@ -2,7 +2,7 @@
 
 A local-first desktop notes app, meant to replace Obsidian for everyday notes.
 
-**Status:** step 1 of the plan works: folders, tabs, formatted markdown and safe saving. Equations render as you write them.
+**Status:** every step of the plan below works.
 
 ## Install it on Linux
 
@@ -46,6 +46,8 @@ On first start it asks for your notes folder. Until the app has had some use, pi
 - LaTeX renders while you type: `$...$` inline, `$$...$$` block
 - `[[links]]`, pictures and tables show formatted, and links follow a note when you rename it
 - Suggestions while you type: LaTeX commands in equations, note names after `[[`, and words from your notes. `Tab` takes the first one. View > Suggest words turns the words off
+- Calendar: `Ctrl+Shift+A` shows a month or week. Click a day or hour to add an event or task, and drag it to move it. Each one is a note in the `Calendar` folder, with its date, times, location and tags at the top
+- `#tags` work in notes and on the calendar. Click one to find everything with it, or search for `tag:#work`, which also finds `#work/meeting`
 - Vim keys, if you want them: View > Vim keys. `:w` saves now, `:q` closes the tab and `"+y` copies to the clipboard. The app keeps `Ctrl+A`, `B`, `F`, `I`, `N`, `O`, `V`, `W` and `X`, so select a block with `Ctrl+Q`
 - Light and dark: View > Appearance picks one, or follows the system
 - Notes open side by side, to the left or right of the current one: `Ctrl+\` for right, `Ctrl+Shift+\` for left
@@ -59,7 +61,7 @@ The full plan is in [Notes app plan](https://claude.ai/artifact/KYUi7Yu3i8cVXnUr
 3. Autocomplete: LaTeX commands, words, note names
 4. Side panes
 5. Daily use: search, quick open, `[[links]]`, images, Linux package
-6. Later: calendar with events
+6. Calendar with events and tasks
 
 ## Stack
 

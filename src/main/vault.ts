@@ -1,6 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
+import { isInCalendar } from '../shared/calendar';
+import { type FoundTag, searchedTag, tagMatches, tagsIn } from '../shared/tags';
 import { MAX_SEARCH_FILES, type NoteContent, type SearchHit, type TreeNode, type WriteResult } from '../shared/api';
 
 const IMAGE = /\.(png|jpe?g|gif|webp|svg|avif|bmp)$/i;
@@ -8,6 +10,9 @@ const NOTE = /\.md$/i;
 /** Characters that break links between notes, or that other systems refuse in file names. */
 const BAD_NAME = /[\\/:*?"<>|#^[\]\u0000-\u001f]/;
 const MAX_LINES_PER_FILE = 5;
+
+/** Note text as the interface sees it. */
+const clean = (text: string) => text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
 
 export function kindOf(name: string): TreeNode['kind'] | null {
   if (NOTE.test(name)) return 'note';
@@ -37,7 +42,7 @@ function checkName(name: string): string {
 
 /** All file access for one notes folder. Every path is checked to be inside it. */
 export class Vault {
-  private cache = new Map<string, { mtimeMs: number; size: number; text: string }>();
+  private cache = new Map<string, { mtimeMs: number; size: number; text: string; tags?: FoundTag[] }>();
 
   private constructor(readonly root: string) {}
 
@@ -204,13 +209,13 @@ export class Vault {
     return rel;
   }
 
-  /** The text of every note, re-reading only files that changed since last time. */
-  private async texts(): Promise<Map<string, string>> {
+  /** The text of every note that `wanted` accepts, re-reading only files that changed since last time. */
+  private async texts(wanted: (path: string) => boolean = () => true): Promise<Map<string, string>> {
     const seen = new Map<string, string>();
     const visit = async (nodes: TreeNode[]) => {
       for (const node of nodes) {
         if (node.children) await visit(node.children);
-        if (node.kind !== 'note') continue;
+        if (node.kind !== 'note' || !wanted(node.path)) continue;
         try {
           const file = path.join(this.root, node.path);
           const { mtimeMs, size } = await fs.stat(file);
@@ -226,7 +231,7 @@ export class Vault {
       }
     };
     await visit(await this.tree());
-    for (const key of this.cache.keys()) if (!seen.has(key)) this.cache.delete(key);
+    for (const key of this.cache.keys()) if (wanted(key) && !seen.has(key)) this.cache.delete(key);
     return seen;
   }
 
@@ -234,12 +239,49 @@ export class Vault {
   async linkingNotes(): Promise<{ path: string; text: string }[]> {
     return [...(await this.texts())]
       .filter(([, text]) => /\[\[|\]\(|\]:/.test(text))
-      .map(([path, text]) => ({ path, text: text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n') }));
+      .map(([path, text]) => ({ path, text: clean(text) }));
+  }
+
+  async calendarNotes(): Promise<{ path: string; text: string }[]> {
+    return [...(await this.texts(isInCalendar))].map(([path, text]) => ({ path, text: clean(text) }));
+  }
+
+  /** The tags in a note that `texts` has just read. */
+  private tagsOf(rel: string): FoundTag[] {
+    const entry = this.cache.get(rel);
+    return entry ? (entry.tags ??= tagsIn(clean(entry.text))) : [];
+  }
+
+  /** Every tag without its #, most used first. */
+  async tags(): Promise<string[]> {
+    const counts = new Map<string, { name: string; count: number }>();
+    for (const rel of (await this.texts()).keys()) {
+      for (const { name } of this.tagsOf(rel)) {
+        const known = counts.get(name.toLowerCase());
+        if (known) known.count++;
+        else counts.set(name.toLowerCase(), { name, count: 1 });
+      }
+    }
+    return [...counts.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)).map(({ name }) => name);
+  }
+
+  private async searchTag(wanted: string): Promise<SearchHit[]> {
+    const hits: SearchHit[] = [];
+    for (const [rel, text] of await this.texts()) {
+      const found = new Set(this.tagsOf(rel).filter(({ name }) => tagMatches(name, wanted)).map(({ line }) => line));
+      if (!found.size) continue;
+      const all = clean(text).split('\n');
+      const lines = [...found].slice(0, MAX_LINES_PER_FILE).map((line) => ({ line, text: all[line - 1].trim().slice(0, 160) }));
+      hits.push(found.size > lines.length ? { path: rel, lines, more: found.size - lines.length } : { path: rel, lines });
+    }
+    return hits.slice(0, MAX_SEARCH_FILES);
   }
 
   async search(query: string): Promise<SearchHit[]> {
     const needle = query.trim().toLowerCase();
     if (!needle) return [];
+    const tag = searchedTag(query);
+    if (tag) return this.searchTag(tag);
     const named: SearchHit[] = [];
     const others: SearchHit[] = [];
     for (const [rel, text] of await this.texts()) {

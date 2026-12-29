@@ -18,6 +18,7 @@ interface Props {
   renaming: string | null;
   setRenaming(path: string | null): void;
   search(): void;
+  calendar(): void;
   actions: TreeActions;
 }
 
@@ -32,7 +33,7 @@ function loadOpenFolders(): Set<string> {
   }
 }
 
-export function Sidebar({ title, tree, activePath, renaming, setRenaming, search, actions }: Props) {
+export function Sidebar({ title, tree, activePath, renaming, setRenaming, search, calendar, actions }: Props) {
   const [openFolders, setOpenFolders] = useState(loadOpenFolders);
   const [menu, setMenu] = useState<{ node: TreeNode | null; x: number; y: number } | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
@@ -130,6 +131,11 @@ export function Sidebar({ title, tree, activePath, renaming, setRenaming, search
           <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
             <circle cx="6.8" cy="6.8" r="4.6" />
             <path d="M10.3 10.3 14.5 14.5" />
+          </svg>
+        </button>
+        <button title="Calendar (Ctrl+Shift+A)" aria-label="Calendar" onClick={calendar}>
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+            <path d="M2 3.5h12v10H2zM2 7h12M5 1.5v3M11 1.5v3" />
           </svg>
         </button>
         <button title="New note (Ctrl+N)" aria-label="New note" onClick={() => actions.createNote('')}>

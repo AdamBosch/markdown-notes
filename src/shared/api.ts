@@ -50,6 +50,7 @@ export type Command =
   | 'new-folder'
   | 'quick-open'
   | 'search'
+  | 'calendar'
   | 'open-right'
   | 'open-left'
   | 'close-tab'
@@ -78,7 +79,12 @@ export interface NotesApi {
   move(from: string, to: string): Promise<void>;
   /** Every note that may contain links, with its saved text. */
   linkingNotes(): Promise<{ path: string; text: string }[]>;
+  /** Every note in the Calendar folder, with its saved text. */
+  calendarNotes(): Promise<{ path: string; text: string }[]>;
+  /** Every tag in the notes without its #, most used first. */
+  tags(): Promise<string[]>;
   trash(path: string): Promise<void>;
+  /** `tag:#name` finds a tag. Anything else is looked for as text. */
   search(query: string): Promise<SearchHit[]>;
   words(): Promise<string[]>;
   saveImage(name: string, bytes: Uint8Array): Promise<string>;

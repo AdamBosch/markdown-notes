@@ -12,12 +12,15 @@
 | Path | What it holds |
 | --- | --- |
 | `src/shared/api.ts` | Everything the interface can ask the file side to do |
+| `src/shared/calendar.ts` | What a calendar entry looks like as a note: `readEntry` and `entryChanges` |
+| `src/shared/frontmatter.ts` | Reads the settings at the top of a note, and changes them without touching the other lines |
+| `src/shared/tags.ts` | What counts as a `#tag`, and finding them |
 | `src/main/vault.ts` | All file access. Paths are checked in `resolve` |
 | `src/main/main.ts` | Window, menu, file watching |
 | `src/editor/` | The editor. It knows nothing about files or React |
 | `src/editor/extensions.ts` | The list of editor features |
 | `src/editor/preview.ts` | Decides when to redraw. `inlineRule` and `blockRule` decide what |
-| `src/editor/markdown.ts` | `$`, `$$`, `[[links]]` and settings blocks as syntax |
+| `src/editor/markdown.ts` | `$`, `$$`, `[[links]]`, `#tags` and settings blocks as syntax |
 | `src/editor/links.ts`, `images.ts`, `tables.ts` | Drawing links, pictures and tables. `LinkHost` is how they ask about other files |
 | `src/editor/inlineDom.ts` | Formats text inside table cells. New inline elements need a case here too |
 | `src/renderer/links.ts` | Finds what a link leads to, and updates links after a rename or move |
@@ -27,6 +30,7 @@
 | `src/renderer/documents.ts` | Open notes: saving, conflicts, one note in several panes |
 | `src/renderer/workspace.ts` | Opening, finding and closing tabs. Saving and restoring the panes |
 | `src/renderer/SearchPanel.tsx`, `QuickOpen.tsx` | Searching text, and opening a note by name. `match.ts` ranks names |
+| `src/renderer/calendar/` | The calendar tab. `CalendarHost` is how it changes notes. `layout.ts` places overlapping entries |
 | `src/renderer/MenuBar.tsx` | Draws the menu that `buildMenu` in `main.ts` defines, except on a Mac |
 | `src/renderer/styles.css` | Every colour, as a variable with a light and a dark value |
 | `src/renderer/App.tsx` | Puts it together. Menu commands go in `commands` |
@@ -39,4 +43,5 @@
 - The app contacts the internet only for pictures a note links to.
 - Anything that replaces whole lines or adds blocks in the editor must be a `blockRule`. CodeMirror throws if an `inlineRule` does it.
 - Colours come from the variables at the top of `styles.css`, so both modes work. CodeMirror always thinks the page is light, so override its colours there too.
+- Dates and times are plain text without a time zone. Count days with `src/shared/dates.ts`, not with `Date`.
 - Every feature gets a test in `e2e/` that uses it the way a person would.

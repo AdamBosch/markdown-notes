@@ -14,20 +14,21 @@ import {
 import { syntaxTree } from '@codemirror/language';
 import { type EditorState, type Extension, Prec } from '@codemirror/state';
 import { type Command, EditorView, keymap } from '@codemirror/view';
+import { TAG_NAME, TYPING_TAG } from '../shared/tags';
 import { type LatexCommand, latexCommands, renderLatex } from './latex';
 import { linkHost } from './links';
 import { isCommanding } from './vim';
 
 /*
- * Suggestions while typing: LaTeX commands inside equations, note names after [[, and words
- * from the notes in text.
+ * Suggestions while typing: LaTeX commands inside equations, note names after [[, tags after #,
+ * and words from the notes in text.
  * Everything comes from lists already in memory. To suggest something else, write another
  * completion source and add it to `override` at the end of this file.
  */
 
 const MATH = new Set(['InlineMath', 'BlockMath', 'UnclosedMath']);
 const CODE = new Set(['FencedCode', 'CodeBlock', 'InlineCode', 'HTMLBlock', 'HTMLTag', 'Frontmatter']);
-const NOT_PROSE = new Set([...CODE, ...MATH, 'URL', 'Autolink', 'WikiLink', 'WikiEmbed']);
+const NOT_PROSE = new Set([...CODE, ...MATH, 'URL', 'Autolink', 'WikiLink', 'WikiEmbed', 'Hashtag']);
 
 type MathKind = 'inline' | 'display' | null;
 
@@ -136,6 +137,25 @@ export function noteSource(context: CompletionContext): CompletionResult | null 
       },
     }));
   return { from: token.from + token.text.indexOf('[[') + 2, options, validFor: /^[^[\]|#\n]*$/ };
+}
+
+// Tags
+
+let knownTags: readonly string[] = [];
+/** Sets the tags to suggest, without their #, most used first. */
+export function setKnownTags(tags: readonly string[]): void {
+  knownTags = tags;
+}
+
+export function tagSource(context: CompletionContext): CompletionResult | null {
+  const { state, pos } = context;
+  const token = context.matchBefore(TYPING_TAG);
+  // A # alone is more often the start of a heading.
+  if (!token || (token.text.length < 2 && !context.explicit)) return null;
+  if (nodeAround(state, pos, CODE) || mathAt(state, pos)) return null;
+  const typed = token.text.slice(1).toLowerCase();
+  const options = knownTags.filter((tag) => tag.toLowerCase() !== typed).map((label): Completion => ({ label }));
+  return { from: token.from + 1, options, validFor: TAG_NAME };
 }
 
 // Words
@@ -314,7 +334,7 @@ const whileWriting =
 
 export const autocomplete: Extension = [
   autocompletion({
-    override: [latexSource, noteSource, wordSource].map(whileWriting),
+    override: [latexSource, noteSource, tagSource, wordSource].map(whileWriting),
     selectOnOpen: false,
     defaultKeymap: false,
     icons: false,

@@ -1,5 +1,6 @@
 import { type KeyboardEvent, type MouseEvent, useEffect, useRef, useState } from 'react';
 import { MAX_SEARCH_FILES, type NotesApi, type SearchHit } from '../shared/api';
+import { searchedText } from '../shared/tags';
 import { errorMessage } from './documents';
 import { folderOf, type Place, titleOf } from './workspace';
 
@@ -103,13 +104,13 @@ export function SearchPanel({ api, query, setQuery, asked, saveAll, open, close 
           <section key={path}>
             <button className="hit note-name" title={path} onClick={(event) => open(path, placeFor(event))}>
               <span className="name">
-                <Marked text={titleOf(path)} query={result.query} />
+                <Marked text={titleOf(path)} query={searchedText(result.query)} />
               </span>
               <span className="folder">{folderOf(path)}</span>
             </button>
             {lines.map(({ line, text }) => (
               <button key={line} className="hit line" onClick={(event) => open(path, placeFor(event), line)}>
-                <Marked text={text} query={result.query} />
+                <Marked text={text} query={searchedText(result.query)} />
               </button>
             ))}
             {more ? <p className="more">{more === 1 ? '1 more line' : `${more} more lines`}</p> : null}
