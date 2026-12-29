@@ -30,6 +30,8 @@ export interface AppState {
   layout: unknown;
   wordSuggestions: boolean;
   vimKeys: boolean;
+  /** Whether y, d and p of the Vim keys use the normal clipboard. */
+  vimClipboard: boolean;
 }
 
 /** One line of the menu bar, or one of its menus. */

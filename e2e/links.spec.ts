@@ -113,7 +113,7 @@ test('a link to a missing note creates it, and web links open in the browser', a
   await expect(link('Not yet')).not.toHaveClass(/cm-link-missing/);
 });
 
-test('pictures show, and a pasted one is saved and shown', async () => {
+test('pictures show, and a pasted one is saved and shown', { tag: '@clipboard' }, async () => {
   const pictures = page.locator('.cm-image img');
   await expect(pictures).toHaveCount(1);
   await expect.poll(() => pictures.first().evaluate((img: HTMLImageElement) => [img.naturalWidth, img.clientWidth])).toEqual([300, 120]);

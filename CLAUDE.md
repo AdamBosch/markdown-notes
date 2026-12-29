@@ -27,6 +27,7 @@
 | `src/editor/autocomplete.ts` | Suggestions while typing, and closing `$$`. New kinds go in `override` |
 | `src/editor/mathPreview.ts` | Draws equations, and moves the cursor into them |
 | `src/editor/vim.ts` | Vim keys, and which shortcuts stay with the app (`APP_KEYS`). A new Ctrl shortcut that Vim also uses goes there |
+| `src/editor/vimClipboard.ts` | Keeps Vim's own register and the clipboard the same |
 | `src/renderer/documents.ts` | Open notes: saving, conflicts, one note in several panes |
 | `src/renderer/workspace.ts` | Opening, finding and closing tabs. Saving and restoring the panes |
 | `src/renderer/SearchPanel.tsx`, `QuickOpen.tsx` | Searching text, and opening a note by name. `match.ts` ranks names |
